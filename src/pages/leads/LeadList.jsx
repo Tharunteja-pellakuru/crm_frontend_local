@@ -64,6 +64,7 @@ import {
 } from "../../constants/categoryConstants";
 import { extractCountryAndPhone, sanitizeDialCode } from "../../utils/leadUtils";
 import ParivartanLeaf from "../../assets/Parivartan-Leaf.png";
+import { addToGoogleCalendar } from "../../utils/calendar";
 
 const getSourceIcon = (source) => {
   if (!source) return <Share2 size={10} />;
@@ -257,6 +258,8 @@ const LeadList = ({
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [followUpLeadId, setFollowUpLeadId] = useState(null);
   const [followUpLeadName, setFollowUpLeadName] = useState("");
+  const [showCalendarPrompt, setShowCalendarPrompt] = useState(false);
+  const [calendarEventData, setCalendarEventData] = useState(null);
   const [showEditConvertedModal, setShowEditConvertedModal] = useState(false);
   const [editingConvertedLeadId, setEditingConvertedLeadId] = useState(null);
 
@@ -420,7 +423,7 @@ const LeadList = ({
     }
   };
 
-  useScrollLock(showAddModal || showOnboardModal || showFollowUpModal || showEditConvertedModal || showDeleteModal || showEditModal);
+  useScrollLock(showAddModal || showOnboardModal || showFollowUpModal || showEditConvertedModal || showDeleteModal || showEditModal || showCalendarPrompt);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -2087,7 +2090,25 @@ const LeadList = ({
                   completionPeriod: followUpData.completionPeriod || "",
                 };
                 if (onAddFollowUp) await onAddFollowUp(payload);
+                // Build calendar event data from the payload before resetting
+                let hour24 = parseInt(followUpData.timeHour || "12", 10);
+                if ((followUpData.timePeriod || "PM").toUpperCase() === "PM" && hour24 < 12) hour24 += 12;
+                if ((followUpData.timePeriod || "PM").toUpperCase() === "AM" && hour24 === 12) hour24 = 0;
+                const startTime = new Date(`${followUpData.followup_date}T${hour24.toString().padStart(2, "0")}:${(followUpData.timeMinute || "00").padStart(2, "0")}:00`);
+                const endTime = new Date(startTime.getTime() + 30 * 60000);
+                setCalendarEventData({
+                  title: `Follow-up: ${followUpData.title}`,
+                  description: `📌 TITLE: ${followUpData.title}\n👤 LEAD: ${followUpLeadName}\n📞 MODE: ${followUpData.followup_mode || "Call"}\n\n📝 DESCRIPTION:\n${followUpData.description || "No description provided."}\n\nGenerated via Parivartan CRM`,
+                  start: startTime,
+                  end: endTime,
+                  displayTitle: followUpData.title,
+                  displayDate: followUpData.followup_date,
+                  displayTime: `${followUpData.timeHour || "12"}:${(followUpData.timeMinute || "00").padStart(2, "0")} ${followUpData.timePeriod || "PM"}`,
+                  displayMode: followUpData.followup_mode || "Call",
+                  displayLead: followUpLeadName,
+                });
                 resetFollowUpModal();
+                setShowCalendarPrompt(true);
               }}
               className="flex flex-col flex-1 min-h-0"
             >
@@ -2423,6 +2444,96 @@ const LeadList = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── ADD TO CALENDAR PROMPT ── */}
+      {showCalendarPrompt && calendarEventData && createPortal(
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0" onClick={() => { setShowCalendarPrompt(false); setCalendarEventData(null); }} />
+          <div className="relative z-10 bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-pop">
+            {/* Header */}
+            <div className="p-6 pb-4 flex flex-col items-center text-center">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-100 flex items-center justify-center mb-4 shadow-sm">
+                <Calendar size={26} className="text-indigo-500" strokeWidth={2} />
+              </div>
+              <h3 className="text-lg font-bold text-[#18254D] tracking-tight">Add to Calendar?</h3>
+              <p className="text-slate-400 text-[13px] font-medium mt-1 leading-relaxed">
+                Your follow-up was created successfully. Would you like to add it to Google Calendar?
+              </p>
+            </div>
+
+            {/* Event Summary Card */}
+            <div className="mx-5 mb-5 bg-gradient-to-br from-indigo-50/60 to-blue-50/40 border border-indigo-100/80 rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-start gap-3">
+                <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-500 flex items-center justify-center shrink-0 mt-0.5">
+                  <BellRing size={13} strokeWidth={2.5} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Title</p>
+                  <p className="text-sm font-bold text-[#18254D] truncate mt-0.5">{calendarEventData.displayTitle}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-500 flex items-center justify-center shrink-0">
+                  <User size={13} strokeWidth={2.5} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Lead</p>
+                  <p className="text-sm font-bold text-[#18254D] truncate mt-0.5">{calendarEventData.displayLead}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-500 flex items-center justify-center shrink-0">
+                  <Clock size={13} strokeWidth={2.5} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Date & Time</p>
+                  <p className="text-sm font-bold text-[#18254D] mt-0.5">
+                    {calendarEventData.displayDate} &bull; {calendarEventData.displayTime}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-500 flex items-center justify-center shrink-0">
+                  <Send size={13} strokeWidth={2.5} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Mode</p>
+                  <p className="text-sm font-bold text-[#18254D] mt-0.5">{calendarEventData.displayMode}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="px-5 pb-5 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  toast.promise(addToGoogleCalendar(calendarEventData), {
+                    loading: 'Opening Google Calendar...',
+                    success: 'Calendar event opened!',
+                    error: 'Could not open Google Calendar.'
+                  });
+                  setShowCalendarPrompt(false);
+                  setCalendarEventData(null);
+                }}
+                className="w-full h-12 flex items-center justify-center gap-2.5 bg-gradient-to-r from-[#18254D] to-indigo-700 text-white rounded-2xl text-[13px] font-bold tracking-wider shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.97] transition-all"
+              >
+                <Calendar size={16} strokeWidth={2.5} />
+                Add to Google Calendar
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowCalendarPrompt(false); setCalendarEventData(null); }}
+                className="w-full h-11 flex items-center justify-center gap-2 bg-slate-50 text-slate-500 rounded-2xl text-[13px] font-bold tracking-wide hover:bg-slate-100 active:scale-[0.97] transition-all border border-slate-200"
+              >
+                <X size={15} strokeWidth={2.5} />
+                Skip for Now
+              </button>
+            </div>
           </div>
         </div>,
         document.body

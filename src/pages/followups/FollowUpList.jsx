@@ -30,6 +30,7 @@ import {
   Zap,
   Folder,
   AlignLeft,
+  UserCheck,
 } from "lucide-react";
 import SearchableDropdown from "../../components/common/SearchableDropdown";
 import {
@@ -126,6 +127,8 @@ const FollowUpList = ({
   const [showAddAnotherPrompt, setShowAddAnotherPrompt] = useState(false);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [selectedFollowUpForDetails, setSelectedFollowUpForDetails] = useState(null);
+  const [showCalendarPrompt, setShowCalendarPrompt] = useState(false);
+  const [calendarEventData, setCalendarEventData] = useState(null);
   const [completionBrief, setCompletionBrief] = useState("");
   const [completingFollowUpId, setCompletingFollowUpId] = useState(null);
   const [completionDate, setCompletionDate] = useState(
@@ -427,6 +430,21 @@ const FollowUpList = ({
             followup_status: formattedStatus,
           });
           setCurrentPage(1);
+          
+          const startTime = new Date(`${formData.followup_date}T${time24}:00`);
+          const endTime = new Date(startTime.getTime() + 30 * 60000);
+          setCalendarEventData({
+            title: `Follow-up: ${formData.title}`,
+            description: `📌 TITLE: ${formData.title}\n👤 LEAD: ${selectedClient?.name || "Unknown"}\n📞 MODE: ${formData.followup_mode || "Call"}\n\n📝 DESCRIPTION:\n${formData.description || "No description provided."}\n\nGenerated via Parivartan CRM`,
+            start: startTime,
+            end: endTime,
+            displayTitle: formData.title,
+            displayDate: formData.followup_date,
+            displayTime: `${formData.timeHour || "12"}:${(formData.timeMinute || "00").padStart(2, "0")} ${formData.timePeriod || "PM"}`,
+            displayMode: formData.followup_mode || "Call",
+            displayLead: selectedClient?.name || "Unknown",
+          });
+          setShowCalendarPrompt(true);
         }
       }
       setShowAddModal(false);
@@ -483,11 +501,11 @@ const FollowUpList = ({
   const getPriorityBadge = (p) => {
     switch (p) {
       case "High":
-        return "bg-[#FFFBEB] text-[#D97706] border-[#FDE68A]";
+        return "bg-[#F43F5E]/10 text-[#F43F5E] border-[#F43F5E]/20";
       case "Medium":
-        return "bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]";
+        return "bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/20";
       case "Low":
-        return "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0]";
+        return "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/20";
       default:
         return "bg-slate-50 text-slate-500 border-slate-200";
     }
@@ -834,7 +852,7 @@ const FollowUpList = ({
         
         {/* View Toggles */}
         <div className="flex overflow-x-auto no-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] gap-2 sm:gap-3 my-4 w-full px-1 sm:px-0 pb-1">
-          <button onClick={() => setActiveFilter("All")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeFilter === "All" || !["Overdue","Today","Upcoming"].includes(activeFilter) ? "bg-[#0F172A] text-white border-[#0F172A] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
+          <button onClick={() => setActiveFilter("All")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeFilter === "All" || !["Overdue","Today","Upcoming"].includes(activeFilter) ? "bg-blue-50 text-blue-600 border-blue-200 shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
              <LayoutGrid size={16} /> All
           </button>
           <button onClick={() => setActiveFilter("Overdue")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeFilter === "Overdue" ? "bg-[#FEF2F2] text-[#E11D48] border-[#FECACA] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
@@ -860,6 +878,14 @@ const FollowUpList = ({
           ) : (
             currentFollowUps.map((f, index) => {
               const client = getClientById(f.clientId, f.leadId, f.projectId);
+              const getRowBg = (priority) => {
+                switch (priority) {
+                  case 'High': return 'bg-[#F43F5E]/15 hover:bg-[#F43F5E]/25 border-[#F43F5E]/30';
+                  case 'Medium': return 'bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border-[#F59E0B]/30';
+                  case 'Low': return 'bg-[#3B82F6]/15 hover:bg-[#3B82F6]/25 border-[#3B82F6]/30';
+                  default: return 'bg-white hover:bg-slate-50/50 border-slate-200';
+                }
+              };
               return (
                 <div
                   key={`mobile-${f.id}`}
@@ -867,10 +893,10 @@ const FollowUpList = ({
                     setSelectedFollowUpForDetails(f);
                     setShowDetailsModal(true);
                   }}
-                  className={`bg-white p-4 rounded-2xl border transition-all ${
+                  className={`p-4 rounded-2xl border transition-all ${
                     f.status === "completed"
-                      ? "border-slate-100 opacity-80 shadow-none cursor-pointer"
-                      : "border-slate-200 shadow-sm hover:shadow-md active:scale-[0.98] cursor-pointer"
+                      ? "bg-slate-50/50 border-slate-100 opacity-80 shadow-none cursor-pointer"
+                      : `shadow-sm hover:shadow-md active:scale-[0.98] cursor-pointer ${getRowBg(f.priority)}`
                   }`}
                 >
                   <div className="flex items-center justify-between mb-4">
@@ -1080,6 +1106,14 @@ const FollowUpList = ({
                 ) : (
                   currentFollowUps.map((f, index) => {
                     const client = getClientById(f.clientId, f.leadId, f.projectId);
+                    const getRowBg = (priority) => {
+                      switch (priority) {
+                        case 'High': return 'bg-[#F43F5E]/15 hover:bg-[#F43F5E]/25 border-[#F43F5E]/30';
+                        case 'Medium': return 'bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border-[#F59E0B]/30';
+                        case 'Low': return 'bg-[#3B82F6]/15 hover:bg-[#3B82F6]/25 border-[#3B82F6]/30';
+                        default: return 'bg-white hover:bg-slate-50/50 border-slate-100';
+                      }
+                    };
                     return (
                       <tr 
                         key={`desktop-${f.id}`} 
@@ -1087,7 +1121,9 @@ const FollowUpList = ({
                           setSelectedFollowUpForDetails(f);
                           setShowDetailsModal(true);
                         }}
-                        className={`group bg-white hover:bg-slate-50/50 transition-colors shadow-sm border border-slate-100 rounded-xl hover:shadow-md cursor-pointer ${f.status === "completed" ? "opacity-70 bg-slate-50/30" : ""}`}
+                        className={`group transition-colors shadow-sm border border-slate-100 rounded-xl hover:shadow-md cursor-pointer ${
+                          f.status === "completed" ? "opacity-70 bg-slate-50/30" : getRowBg(f.priority)
+                        }`}
                       >
                         <td className="p-4 border-y border-slate-100 first:border-l first:rounded-l-xl align-top">
                           <h4
@@ -1138,7 +1174,7 @@ const FollowUpList = ({
                         </td>
 
                         <td className="p-4 border-y border-slate-100 align-top whitespace-nowrap">
-                          <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-widest uppercase text-slate-400 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-widest uppercase text-[#18254D] whitespace-nowrap">
                             <Calendar size={12} className="opacity-70" />
                             <span className="whitespace-nowrap">
                               {parseLocalDate(f.dueDate).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}
@@ -1391,6 +1427,19 @@ const FollowUpList = ({
                                 </p>
                               </div>
                             </div>
+                            {selectedFollowUpForDetails.created_by_name && (
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-500 shrink-0 border border-emerald-100">
+                                  <UserCheck size={14} />
+                                </div>
+                                <div>
+                                  <p className="text-[10px] font-bold text-slate-400 uppercase">Created By</p>
+                                  <p className="text-[13px] font-bold text-slate-700">
+                                    {selectedFollowUpForDetails.created_by_name}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -2677,6 +2726,81 @@ const FollowUpList = ({
           </div>,
           document.body,
         )}
+
+      {showCalendarPrompt && calendarEventData && createPortal(
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+          <div className="absolute inset-0" onClick={() => { setShowCalendarPrompt(false); setCalendarEventData(null); }} />
+          <div className="relative z-10 bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-fade-in flex flex-col">
+            <div className="p-6 border-b border-slate-100 flex items-start justify-between gap-4 bg-white relative overflow-hidden">
+              <div className="absolute top-0 right-0 p-8 opacity-5">
+                <Calendar size={100} />
+              </div>
+              <div className="relative z-10">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 border border-indigo-100 shadow-inner">
+                  <Calendar size={24} strokeWidth={2.5} />
+                </div>
+                <h3 className="text-xl font-black text-[#18254D] tracking-tight">Add to Calendar</h3>
+                <p className="text-sm font-medium text-slate-500 mt-1.5 leading-relaxed">
+                  Would you like to add this follow-up to your Google Calendar?
+                </p>
+              </div>
+            </div>
+
+            <div className="p-5 bg-slate-50/50">
+              <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-3 relative overflow-hidden">
+                <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500 rounded-l-2xl"></div>
+                <div>
+                  <p className="text-[10px] font-black tracking-widest text-slate-400 uppercase">Title</p>
+                  <p className="text-sm font-bold text-[#18254D] mt-0.5 truncate pr-2">{calendarEventData.displayTitle}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-50">
+                  <div>
+                    <p className="text-[10px] font-black tracking-widest text-slate-400 uppercase">Date & Time</p>
+                    <p className="text-[12px] font-bold text-indigo-600 mt-0.5">
+                      {parseLocalDate(calendarEventData.displayDate).toLocaleDateString([], { month: "short", day: "numeric" })} at {calendarEventData.displayTime}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black tracking-widest text-slate-400 uppercase">Lead</p>
+                    <p className="text-[12px] font-bold text-slate-700 mt-0.5 truncate" title={calendarEventData.displayLead}>{calendarEventData.displayLead}</p>
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-slate-50">
+                  <p className="text-[10px] font-black tracking-widest text-slate-400 uppercase">Mode</p>
+                  <p className="text-sm font-bold text-[#18254D] mt-0.5">{calendarEventData.displayMode}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-5 pb-5 flex flex-col gap-2.5 bg-slate-50/50">
+              <button
+                type="button"
+                onClick={() => {
+                  toast.promise(addToGoogleCalendar(calendarEventData), {
+                    loading: 'Opening Google Calendar...',
+                    success: 'Calendar event opened!',
+                    error: 'Could not open Google Calendar.'
+                  });
+                  setShowCalendarPrompt(false);
+                  setCalendarEventData(null);
+                }}
+                className="w-full h-12 flex items-center justify-center gap-2.5 bg-gradient-to-r from-[#18254D] to-indigo-700 text-white rounded-2xl text-[13px] font-bold tracking-wider shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.97] transition-all"
+              >
+                <Calendar size={16} strokeWidth={2.5} />
+                Add to Google Calendar
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowCalendarPrompt(false); setCalendarEventData(null); }}
+                className="w-full h-11 flex items-center justify-center gap-2 bg-white text-slate-500 rounded-2xl text-[13px] font-bold tracking-wide hover:bg-slate-50 active:scale-[0.97] transition-all border border-slate-200"
+              >
+                <X size={15} strokeWidth={2.5} />
+                Skip for Now
+              </button>
+            </div>
+          </div>
+        </div>
+      , document.body)}
     </div>
   );
 };

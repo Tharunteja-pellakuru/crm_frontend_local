@@ -19,7 +19,7 @@ import {
   ChevronRight, Zap, Target, Pencil, RotateCcw, Flame,
   Sun, Snowflake, Search, Check, CheckCircle2, ChevronDown,
   Globe, UserCheck, UserX, Tag, DollarSign, Bell,
-  Loader2, Upload, Info, User, Trash2
+  Loader2, Upload, Info, User, Trash2, BellRing, AlertTriangle
 } from "lucide-react";
 import SearchableDropdown from "../../components/common/SearchableDropdown";
 
@@ -584,10 +584,12 @@ const ClientDetail = ({
     timeHour: "12", timeMinute: "00", timePeriod: "PM", priority: "Medium",
     followup_mode: "Call", followup_status: "Pending", projectId: "",
   });
+  const [showCalendarPrompt, setShowCalendarPrompt] = useState(false);
+  const [calendarEventData, setCalendarEventData] = useState(null);
 
   useScrollLock(
     showEditModal || showAddFollowUpModal || isLogging ||
-    showCompletionModal || showOnboardModal || showEditFollowUpModal || showAddAnotherPrompt
+    showCompletionModal || showOnboardModal || showEditFollowUpModal || showAddAnotherPrompt || showCalendarPrompt
   );
 
   useEffect(() => {
@@ -651,7 +653,23 @@ const ClientDetail = ({
           followup_date: combinedDateTime, followup_status: formattedStatus,
         });
       }
+      
+      const startTime = new Date(`${followUpFormData.followup_date}T${time24}:00`);
+      const endTime = new Date(startTime.getTime() + 30 * 60000);
+      setCalendarEventData({
+        title: `Follow-up: ${followUpFormData.title}`,
+        description: `📌 TITLE: ${followUpFormData.title}\n👤 LEAD: ${client?.name || "Unknown"}\n📞 MODE: ${followUpFormData.followup_mode || "Call"}\n\n📝 DESCRIPTION:\n${followUpFormData.description || "No description provided."}\n\nGenerated via Parivartan CRM`,
+        start: startTime,
+        end: endTime,
+        displayTitle: followUpFormData.title,
+        displayDate: followUpFormData.followup_date,
+        displayTime: `${followUpFormData.timeHour || "12"}:${(followUpFormData.timeMinute || "00").padStart(2, "0")} ${followUpFormData.timePeriod || "PM"}`,
+        displayMode: followUpFormData.followup_mode || "Call",
+        displayLead: client?.name || "Unknown",
+      });
+      
       setShowAddFollowUpModal(false);
+      setShowCalendarPrompt(true);
       setFollowUpFormData({
         title: "", description: "", followup_date: new Date().toLocaleDateString("en-CA"),
         timeHour: "12", timeMinute: "00", timePeriod: "PM", priority: "Medium",
@@ -791,28 +809,28 @@ const handleEditFollowUpSubmit = async (e) => {
   );
 
   const completedFollowUps = [
+    ...clientFollowUps,
     ...followUps.filter((f) =>
       f.clientId == clientId ||
       clientLeadIds.includes(String(f.clientId)) ||
       clientProjectIds.includes(f.projectId || f.project_id)
-    ),
-    ...clientFollowUps
+    )
   ].filter((f, index, self) =>
     (f.status === "completed" || f.followup_status === "completed") &&
-    index === self.findIndex((t) => t.id === f.id)
+    index === self.findIndex((t) => (t.id || t._id) === (f.id || f._id))
   );
 
   const upcomingFollowUps = [
+    ...clientFollowUps,
     ...followUps.filter((f) =>
       f.clientId == clientId ||
       clientLeadIds.includes(String(f.clientId)) ||
       clientProjectIds.includes(f.projectId || f.project_id)
-    ),
-    ...clientFollowUps
+    )
   ].filter((f, index, self) =>
     f.status?.toLowerCase() !== "completed" &&
     f.followup_status?.toLowerCase() !== "completed" &&
-    index === self.findIndex((t) => t.id === f.id)
+    index === self.findIndex((t) => (t.id || t._id) === (f.id || f._id))
   ).sort((a, b) => {
     const diff = parseLocalDate(a.followup_date || a.dueDate) - parseLocalDate(b.followup_date || b.dueDate);
     if (diff !== 0) return diff;
@@ -1046,7 +1064,7 @@ const handleEditFollowUpSubmit = async (e) => {
             onClick={() => setActiveTab(tab.id)}
             className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${
               activeTab === tab.id
-                ? "bg-[#0F172A] text-white border-[#0F172A] shadow-sm"
+                ? "bg-blue-50 text-blue-600 border-blue-200"
                 : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"
             }`}
           >
@@ -1365,8 +1383,16 @@ const handleEditFollowUpSubmit = async (e) => {
                     {section.tasks.length > 0 ? (
                       section.tasks.map((fu) => {
                         const fuDate = parseLocalDate(fu.followup_date || fu.dueDate);
-                      return (
-                        <div key={fu.id} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[2fr_100px_110px_130px_110px_150px_160px] gap-3 px-6 py-4 items-center border-b border-slate-50 last:border-0 hover:bg-slate-50/40 transition-colors">
+                        const getRowBg = (priority) => {
+                          switch (priority) {
+                            case 'High': return 'bg-[#F43F5E]/15 hover:bg-[#F43F5E]/25 border-[#F43F5E]/30';
+                            case 'Medium': return 'bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border-[#F59E0B]/30';
+                            case 'Low': return 'bg-[#3B82F6]/15 hover:bg-[#3B82F6]/25 border-[#3B82F6]/30';
+                            default: return 'bg-slate-500/5 hover:bg-slate-500/10 border-slate-500/20';
+                          }
+                        };
+                        return (
+                          <div key={fu.id} className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[2fr_100px_110px_130px_110px_150px_160px] gap-3 px-6 py-4 items-center border-b last:border-0 transition-colors ${getRowBg(fu.priority)}`}>
                           <div className="flex flex-col gap-0.5 sm:col-span-2 lg:col-span-1">
                             <div className="lg:hidden text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Follow Up Title</div>
                             <h4 className="text-[13px] font-bold text-slate-800 leading-tight">{fu.title}</h4>
@@ -1383,11 +1409,14 @@ const handleEditFollowUpSubmit = async (e) => {
 
                           <div className="flex flex-col items-start">
                             <div className="lg:hidden text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Priority</div>
-                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold border uppercase w-fit ${
-                              fu.priority === 'High' ? 'bg-rose-50 text-rose-500 border-rose-200' :
-                              fu.priority === 'Medium' ? 'bg-amber-50 text-amber-500 border-amber-200' :
-                              'bg-blue-50 text-blue-500 border-blue-200'
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border uppercase w-fit ${
+                              fu.priority === 'High' ? 'bg-[#F43F5E]/10 text-[#F43F5E] border-[#F43F5E]/20' :
+                              fu.priority === 'Medium' ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/20' :
+                              'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/20'
                             }`}>
+                              {fu.priority === 'High' ? <Zap size={10} strokeWidth={2.2} /> :
+                               fu.priority === 'Medium' ? <AlertTriangle size={10} strokeWidth={2.2} /> :
+                               <CheckCircle2 size={10} strokeWidth={2.2} />}
                               {fu.priority}
                             </span>
                           </div>
@@ -1466,7 +1495,7 @@ const handleEditFollowUpSubmit = async (e) => {
                                 Mark as Completed
                               </div>
                             </button>
-                            <button
+                            {/* <button
                               onClick={(e) => { e.stopPropagation(); handleAddToCalendar(fu); }}
                               className="group relative w-8 h-8 flex items-center justify-center bg-indigo-50 text-indigo-500 border border-indigo-100 hover:bg-indigo-100 hover:text-indigo-600 rounded-lg transition-colors"
                             >
@@ -1474,7 +1503,7 @@ const handleEditFollowUpSubmit = async (e) => {
                               <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
                                 Add to Google Calendar
                               </div>
-                            </button>
+                            </button> */}
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1493,9 +1522,9 @@ const handleEditFollowUpSubmit = async (e) => {
                       );
                     })
                   ) : (
-                    <div className="px-6 py-8 text-center text-[13px] font-medium text-slate-400 bg-slate-50/30">
-                      No {section.title.toLowerCase()} follow-ups.
-                    </div>
+                    <>
+                     
+                    </>
                   )}
                   </React.Fragment>
                 ))}
@@ -2138,9 +2167,11 @@ const handleEditFollowUpSubmit = async (e) => {
                 Cancel
               </button>
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (onDeleteFollowUp && followUpToDelete) {
-                    onDeleteFollowUp(followUpToDelete.id);
+                    const idToDelete = followUpToDelete.id || followUpToDelete._id;
+                    await onDeleteFollowUp(idToDelete);
+                    setClientFollowUps(prev => prev.filter(f => f.id !== idToDelete && f._id !== idToDelete));
                   }
                   setShowDeleteFollowUpModal(false);
                 }}
@@ -2548,6 +2579,96 @@ const handleEditFollowUpSubmit = async (e) => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── ADD TO CALENDAR PROMPT ── */}
+      {showCalendarPrompt && calendarEventData && createPortal(
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-4">
+          <div className="absolute inset-0" onClick={() => { setShowCalendarPrompt(false); setCalendarEventData(null); }} />
+          <div className="relative z-10 bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-pop">
+            {/* Header */}
+            <div className="p-6 pb-4 flex flex-col items-center text-center">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-100 flex items-center justify-center mb-4 shadow-sm">
+                <Calendar size={26} className="text-indigo-500" strokeWidth={2} />
+              </div>
+              <h3 className="text-lg font-bold text-[#18254D] tracking-tight">Add to Calendar?</h3>
+              <p className="text-slate-400 text-[13px] font-medium mt-1 leading-relaxed">
+                Your follow-up was created successfully. Would you like to add it to Google Calendar?
+              </p>
+            </div>
+
+            {/* Event Summary Card */}
+            <div className="mx-5 mb-5 bg-gradient-to-br from-indigo-50/60 to-blue-50/40 border border-indigo-100/80 rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-start gap-3">
+                <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-500 flex items-center justify-center shrink-0 mt-0.5">
+                  <BellRing size={13} strokeWidth={2.5} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Title</p>
+                  <p className="text-sm font-bold text-[#18254D] truncate mt-0.5">{calendarEventData.displayTitle}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-500 flex items-center justify-center shrink-0">
+                  <User size={13} strokeWidth={2.5} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Lead</p>
+                  <p className="text-sm font-bold text-[#18254D] truncate mt-0.5">{calendarEventData.displayLead}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-500 flex items-center justify-center shrink-0">
+                  <Clock size={13} strokeWidth={2.5} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Date & Time</p>
+                  <p className="text-sm font-bold text-[#18254D] mt-0.5">
+                    {calendarEventData.displayDate} &bull; {calendarEventData.displayTime}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-500 flex items-center justify-center shrink-0">
+                  <Send size={13} strokeWidth={2.5} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Mode</p>
+                  <p className="text-sm font-bold text-[#18254D] mt-0.5">{calendarEventData.displayMode}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="px-5 pb-5 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  toast.promise(addToGoogleCalendar(calendarEventData), {
+                    loading: 'Opening Google Calendar...',
+                    success: 'Calendar event opened!',
+                    error: 'Could not open Google Calendar.'
+                  });
+                  setShowCalendarPrompt(false);
+                  setCalendarEventData(null);
+                }}
+                className="w-full h-12 flex items-center justify-center gap-2.5 bg-gradient-to-r from-[#18254D] to-indigo-700 text-white rounded-2xl text-[13px] font-bold tracking-wider shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.97] transition-all"
+              >
+                <Calendar size={16} strokeWidth={2.5} />
+                Add to Google Calendar
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowCalendarPrompt(false); setCalendarEventData(null); }}
+                className="w-full h-11 flex items-center justify-center gap-2 bg-slate-50 text-slate-500 rounded-2xl text-[13px] font-bold tracking-wide hover:bg-slate-100 active:scale-[0.97] transition-all border border-slate-200"
+              >
+                <X size={15} strokeWidth={2.5} />
+                Skip for Now
+              </button>
+            </div>
           </div>
         </div>,
         document.body

@@ -285,7 +285,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
 
   // Calculate stats
   const newEnquiries = enquiries.filter((e) => e.status === "new" || e.status === "read");
-  const pendingTasks = followUps.filter((f) => f.status === "pending" && !isMissed(f.dueDate));
+  const pendingTasks = followUps.filter((f) => f.status === "pending" && isToday(f.dueDate || f.followup_date));
   const missedTasks = followUps.filter((f) => isMissed(f.dueDate) && f.status === "pending");
   const completedTasks = followUps.filter((f) => f.status === "completed");
   const displayTasks = activeTaskTab === "Pending" ? pendingTasks : activeTaskTab === "Overdue" ? missedTasks : completedTasks;

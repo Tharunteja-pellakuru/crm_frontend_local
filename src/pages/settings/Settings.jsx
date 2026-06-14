@@ -959,31 +959,41 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
               )}
 
               {/* ━━━ EXPORT ━━━ */}
-              {activeTab === "export" && (
-                <div className="space-y-6 animate-fade-in-up">
-                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                    <h3 className="text-[14px] font-bold text-[#18254D] mb-4">Export Records</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                      {["Enquiries", "Leads", "Clients", "Projects", "Follow-ups", "All Data"].map((type) => (
-                        <div key={type} className="flex items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-xl hover:border-indigo-200 hover:bg-indigo-50/50 transition-colors group">
-                          <div>
-                            <p className="text-xs font-bold text-[#18254D] mb-1">{type}</p>
-                            <p className="text-[10px] text-slate-500">Export as CSV</p>
+              {activeTab === "export" && (() => {
+                const EXPORT_OPTIONS = [
+                  { label: "Enquiries",  type: "enquiries",    filename: "enquiries_export.xlsx" },
+                  { label: "Leads",      type: "leads",        filename: "leads_export.xlsx" },
+                  { label: "Clients",    type: "clients",      filename: "clients_export.xlsx" },
+                  { label: "Projects",   type: "projects",     filename: "projects_export.xlsx" },
+                  { label: "Follow-ups", type: "followups",    filename: "followups_export.xlsx" },
+                  { label: "All Data",   type: "all-crm-data", filename: "all_crm_data_export.xlsx" }
+                ];
+                return (
+                  <div className="space-y-6 animate-fade-in-up">
+                    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                      <h3 className="text-[14px] font-bold text-[#18254D] mb-4">Export Records</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                        {EXPORT_OPTIONS.map((opt) => (
+                          <div key={opt.type} className="flex items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-xl hover:border-indigo-200 hover:bg-indigo-50/50 transition-colors group">
+                            <div>
+                              <p className="text-xs font-bold text-[#18254D] mb-1">{opt.label}</p>
+                              <p className="text-[10px] text-slate-500">Export as CSV</p>
+                            </div>
+                            <button
+                              disabled={exportingType === opt.type}
+                              onClick={() => handleExport(opt.type, opt.filename)}
+                              className="p-2 bg-white text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg shadow-sm border border-slate-200 transition-colors disabled:opacity-50"
+                              title={`Download ${opt.label}`}
+                            >
+                              {exportingType === opt.type ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                            </button>
                           </div>
-                          <button
-                            disabled={exporting[type]}
-                            onClick={() => handleExport(type)}
-                            className="p-2 bg-white text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg shadow-sm border border-slate-200 transition-colors disabled:opacity-50"
-                            title={`Download ${type}`}
-                          >
-                            {exporting[type] ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-                          </button>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* HelpBot Tab */}
               {activeTab === "helpbot" && (

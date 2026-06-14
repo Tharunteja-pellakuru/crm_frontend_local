@@ -11,7 +11,7 @@ import {
   Loader2,
   Check,
 } from "lucide-react";
-import logoImg from "../../assets/Parivartan_Logo.png";
+import logoImg from "../../assets/parivartan_Logo.png";
 import { BASE_URL } from "../../constants/config";
 
 function LoginPage({ onLogin }) {
