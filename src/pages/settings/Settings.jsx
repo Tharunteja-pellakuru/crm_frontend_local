@@ -863,7 +863,7 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
                 <div className="p-5 sm:p-6 space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <SectionHeading label={`Admin Users (${admins.length})`} />
-                    {profile?.role !== "Admin" && (
+                    {(profile?.role === "Administrator" || profile?.role === "Manager") && (
                       <button onClick={() => setShowAddAdminModal(true)}
                         className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#18254D] text-white rounded-xl hover:bg-slate-800 transition-all text-[12px] font-bold tracking-wider shadow-sm active:scale-95 group shrink-0">
                         <Plus size={14} strokeWidth={2.5} className="group-hover:rotate-90 transition-transform" />Add Employee
@@ -905,7 +905,7 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
                               {admin.status}
                             </span>
                             <div className="flex justify-end gap-1.5">
-                              {admin.role !== "Administrator" && (
+                              {(profile?.role === "Administrator" || (profile?.role === "Manager" && admin.role === "BDM")) && admin.role !== "Administrator" && (
                                 <>
                                   <ActionBtn variant="edit" title="Edit Admin" onClick={() => { setEditingAdminId(admin.id); setEditAdminData({ name: admin.name, email: admin.email, role: admin.role, status: admin.status }); }}>
                                     <Pencil size={13} />
@@ -935,7 +935,7 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
                                   <p className="text-[11px] text-slate-400 font-medium truncate">{admin.email}</p>
                                 </div>
                               </div>
-                              {admin.role !== "Administrator" && (
+                              {(profile?.role === "Administrator" || (profile?.role === "Manager" && admin.role === "BDM")) && admin.role !== "Administrator" && (
                                 <div className="flex gap-1.5 shrink-0">
                                   <ActionBtn variant="edit" title="Edit" onClick={() => { setEditingAdminId(admin.id); setEditAdminData({ name: admin.name, email: admin.email, role: admin.role, status: admin.status }); }}><Pencil size={13} /></ActionBtn>
                                   <ActionBtn variant="delete" title="Delete" onClick={() => setAdminToDelete(admin)}><Trash2 size={13} /></ActionBtn>
@@ -1200,7 +1200,7 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
               {addAdminErrors.password ? <p className="text-[10px] text-rose-500 font-medium ml-1">{addAdminErrors.password}</p>
                 : <p className="text-[10px] text-slate-400 font-medium ml-1">Minimum 8 characters required</p>}
             </div>
-            <CustomDropdown label="Role" value={newAdmin.role} field="add_admin_role" icon={Briefcase} options={profile?.role === "Administrator" ? ["BDM", "Admin", "Manager"] : ["BDM"]}
+            <CustomDropdown label="Role" value={newAdmin.role} field="add_admin_role" icon={Briefcase} options={profile?.role === "Administrator" ? ["Manager", "BDM"] : ["BDM"]}
               onChange={val => { setNewAdmin({ ...newAdmin, role: val }); if (addAdminErrors.role) setAddAdminErrors({ ...addAdminErrors, role: null }); }} activeDropdown={activeDropdown} setActiveDropdown={setActiveDropdown} required error={addAdminErrors.role} />
             <CustomDropdown label="Status" value={newAdmin.status} field="add_admin_status" icon={Check} options={["Active", "Inactive"]}
               onChange={val => setNewAdmin({ ...newAdmin, status: val })} activeDropdown={activeDropdown} setActiveDropdown={setActiveDropdown} />
@@ -1223,7 +1223,7 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <InputField label="Full Name" required placeholder="Enter full name" value={editAdminData.name} onChange={e => setEditAdminData({ ...editAdminData, name: e.target.value })} />
             <InputField label="Email Address" required type="email" placeholder="Enter email" value={editAdminData.email} onChange={e => setEditAdminData({ ...editAdminData, email: e.target.value })} />
-            <CustomDropdown label="Role" value={editAdminData.role} field="edit_admin_role" icon={Briefcase} options={profile?.role === "Administrator" ? ["BDM", "Admin", "Manager"] : ["BDM"]}
+            <CustomDropdown label="Role" value={editAdminData.role} field="edit_admin_role" icon={Briefcase} options={profile?.role === "Administrator" ? ["Manager", "BDM"] : ["BDM"]}
               onChange={val => setEditAdminData({ ...editAdminData, role: val })} activeDropdown={activeDropdown} setActiveDropdown={setActiveDropdown} />
             <CustomDropdown label="Status" value={editAdminData.status} field="edit_admin_status" icon={Check} options={["Active", "Inactive"]}
               onChange={val => setEditAdminData({ ...editAdminData, status: val })} activeDropdown={activeDropdown} setActiveDropdown={setActiveDropdown} />
