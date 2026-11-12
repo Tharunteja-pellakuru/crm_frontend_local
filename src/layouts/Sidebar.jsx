@@ -10,6 +10,7 @@ import {
   LogOut,
   X,
   ChevronDown,
+  BarChart2,
 } from "lucide-react";
 import logoImg from "../assets/Parivartan_Logo.png";
 
@@ -28,6 +29,10 @@ function Sidebar({
   const [hoveredItem, setHoveredItem] = useState(null);
   const [imgError, setImgError] = useState(false);
 
+  const userStr = localStorage.getItem("user");
+  const user = userStr ? JSON.parse(userStr) : null;
+  const isSuperAdmin = user?.role === "Administrator";
+
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "enquiries", label: "Enquiries", icon: Inbox, badge: enquiryCount },
@@ -40,6 +45,7 @@ function Sidebar({
     { id: "leads", label: "Leads", icon: UserPlus },
     { id: "clients", label: "Clients", icon: Users },
     { id: "projects", label: "Projects", icon: FolderKanban },
+    ...(isSuperAdmin ? [{ id: "employee-analytics", label: "Analytics", icon: BarChart2 }] : []),
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
@@ -167,9 +173,9 @@ function Sidebar({
                         fontFamily: "Inter, system-ui, sans-serif",
                         fontSize: "14.8px",
                         fontWeight: 500,
-                        lineHeight: "14.8px",
+                        lineHeight: "1.2",
                       }}
-                      className={isActive ? "text-[rgb(2,192,206)]" : "text-slate-500"}
+                      className={`${isActive ? "text-[rgb(2,192,206)]" : "text-slate-500"} whitespace-nowrap text-left`}
                     >
                       {item.label}
                     </span>

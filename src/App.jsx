@@ -24,8 +24,10 @@ import ProjectOverview from "./pages/projects/ProjectOverview";
 import EnquiryList from "./pages/enquiries/EnquiryList";
 import FollowUpList from "./pages/followups/FollowUpList";
 import Settings from "./pages/settings/Settings";
+import EmployeeAnalytics from "./pages/analytics/EmployeeAnalytics";
 import LoginPage from "./pages/auth/LoginPage";
 import HelpBot from "./components/common/HelpBot";
+import NotificationManager from "./components/common/NotificationManager";
 import {
   MOCK_CLIENTS,
   MOCK_ENQUIRIES,
@@ -2281,6 +2283,7 @@ function AppRoutes() {
   return (
     <>
       {isLoggedIn && <HelpBot onEnquiryCreated={refreshEnquiries} enquiries={enquiries} />}
+      {isLoggedIn && <NotificationManager followUps={followUps} userRole={JSON.parse(localStorage.getItem("user") || "{}")?.role} />}
       <Routes>
         <Route
         path="/login"
@@ -2425,6 +2428,19 @@ function AppRoutes() {
               onAddAiModel={handleAddAiModel}
               onUpdateAiModel={handleUpdateAiModel}
               onDeleteAiModel={handleDeleteAiModel}
+            />
+          }
+        />
+
+        <Route
+          path="/employee-analytics"
+          element={
+            <EmployeeAnalytics
+              enquiries={enquiries}
+              leads={leads}
+              clients={clients}
+              projects={projects}
+              followUps={followUps}
             />
           }
         />
