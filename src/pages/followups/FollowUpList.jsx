@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { toast } from "react-hot-toast";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "../../hooks/useScrollLock";
@@ -154,7 +154,7 @@ const FollowUpList = ({
   const filterPopupRef = useRef(null);
   const [filterPopupStyle, setFilterPopupStyle] = useState({});
 
-  useEffect(() => {
+  const updateFilterPopupPosition = useCallback(() => {
     if (isFilterPopupOpen && filterButtonRef.current) {
       const rect = filterButtonRef.current.getBoundingClientRect();
       const windowWidth = window.innerWidth;
@@ -200,26 +200,15 @@ const FollowUpList = ({
   }, [isFilterPopupOpen]);
 
   useEffect(() => {
-    const handleScrollResize = (e) => {
-      if (filterPopupRef.current && filterPopupRef.current.contains(e.target)) {
-        return;
-      }
-      if (isFilterPopupOpen) setIsFilterPopupOpen(false);
-    };
-    const handleResize = () => {
-      if (isFilterPopupOpen) setIsFilterPopupOpen(false);
-    };
-    if (isFilterPopupOpen) {
-      window.addEventListener("scroll", handleScrollResize, true);
-      window.addEventListener("resize", handleResize);
-    }
+    if (!isFilterPopupOpen) return;
+    updateFilterPopupPosition();
+    window.addEventListener("resize", updateFilterPopupPosition);
     return () => {
-      window.removeEventListener("scroll", handleScrollResize, true);
-      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("resize", updateFilterPopupPosition);
     };
-  }, [isFilterPopupOpen]);
+  }, [isFilterPopupOpen, updateFilterPopupPosition]);
 
-  useScrollLock(showAddModal || showCompletionModal || showDetailsModal || showAddAnotherPrompt);
+  useScrollLock(showAddModal || showCompletionModal || showDetailsModal || showAddAnotherPrompt || isFilterPopupOpen);
 
   const getClientById = (id, leadId, projectId) => {
     if (!id && !leadId && !projectId) return null;

@@ -1,466 +1,976 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "react-hot-toast";
 import {
   UserCheck,
   X,
-  ChevronDown,
   Upload,
   Loader2,
+  FileText,
+  Building2,
+  ChevronDown,
+  Check,
+  Search,
+  CheckCircle2,
+  Flame,
+  Sun,
+  Snowflake,
+  Clock,
+  PauseCircle,
+  PlayCircle,
+  Layers,
+  ShieldCheck,
+  Code2,
 } from "lucide-react";
 import DatePicker from "../ui/DatePicker";
-import SearchableDropdown from "../common/SearchableDropdown";
-import { formatBudget, parseBudget } from "../../utils/formatters";
-import { countries } from "../../utils/countries";
-import {
-  countryToCurrency,
-  countryToStates,
-  commonCurrencies,
-} from "../../utils/locationData";
-import { CATEGORY_MAP } from "../../constants/categoryConstants";
-import { validateForm } from "../../utils/validation";
+
+const ACQUISITIONS_API =
+  "https://anandpohankar.com/invoicing/psmpl/apis/acquisitions.php?api_key=343d6b76fe297d2f5cabbccc0436148e57d3c234eb7514b1";
+const CURRENCIES_API =
+  "https://anandpohankar.com/invoicing/psmpl/apis/currencies.php?api_key=343d6b76fe297d2f5cabbccc0436148e57d3c234eb7514b1";
+const GST_PERCENTAGES_API =
+  "https://anandpohankar.com/invoicing/psmpl/apis/gst-percentages.php?api_key=343d6b76fe297d2f5cabbccc0436148e57d3c234eb7514b1";
+const STATES_API =
+  "https://anandpohankar.com/invoicing/psmpl/apis/states.php?api_key=343d6b76fe297d2f5cabbccc0436148e57d3c234eb7514b1";
+
+const CLIENT_OPTIONS = [
+  { label: "GST", value: "GST" },
+  { label: "Non GST", value: "Non GST" },
+  { label: "SEz/Others", value: "SEz/Others" },
+];
+
+const PROJECT_TYPES = [
+  { label: "Tech", value: "Tech", icon: <Code2 size={13} className="text-indigo-500" /> },
+  { label: "AMC", value: "AMC", icon: <ShieldCheck size={13} className="text-emerald-500" /> },
+  { label: "Retainer", value: "Retainer", icon: <Clock size={13} className="text-blue-500" /> },
+];
+
+const PROJECT_STATUSES = [
+  { label: "In Progress", value: "In Progress", icon: <PlayCircle size={13} className="text-blue-500" /> },
+  { label: "Hold", value: "Hold", icon: <PauseCircle size={13} className="text-amber-500" /> },
+  { label: "Completed", value: "Completed", icon: <CheckCircle2 size={13} className="text-emerald-500" /> },
+];
+
+const PROJECT_PRIORITIES = [
+  { label: "High", value: "High", icon: <Flame size={13} className="text-rose-500" /> },
+  { label: "Medium", value: "Medium", icon: <Sun size={13} className="text-amber-500" /> },
+  { label: "Low", value: "Low", icon: <Snowflake size={13} className="text-blue-500" /> },
+];
 
 /**
- * ConvertToClientModal
- * Reusable modal mirroring the "Convert to Client" modal in LeadList.jsx.
- *
- * Props:
- *  - isOpen        : boolean
- *  - onClose       : () => void
- *  - leadId        : string | number
- *  - initialData   : { name, email, phone, country, state, currency, projectCategory, company, organisationName }
- *  - onSubmit      : (leadId, data) => Promise<void>   – same signature as onOnboardClient
- *  - clients       : array of active client objects (for "Existing Client" selection)
+ * CustomDropdown
+ * Matches existing CRM UI pattern:
+ * - Trigger with subtle hover & focus ring
+ * - Navy blue (#18254D) uppercase header
+ * - Rounded list with checkmark for active item
+ * - Portal-rendered to avoid clipping in modals
  */
+const CustomDropdown = ({
+  label,
+  required = false,
+  value,
+  onChange,
+  options = [],
+  placeholder = "Select...",
+  headerTitle = "Select Option",
+  searchable = false,
+  disabled = false,
+  className = "",
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const [portalStyle, setPortalStyle] = useState({});
+
+  // Compute active option
+  const activeOption = options.find(
+    (opt) => String(opt.value ?? opt) === String(value)
+  );
+  const displayLabel = activeOption
+    ? activeOption.label ?? activeOption.value ?? activeOption
+    : "";
+
+  // Position portal dropdown
+  useEffect(() => {
+    if (isOpen && triggerRef.current) {
+      const updatePosition = () => {
+        if (!triggerRef.current) return;
+        const rect = triggerRef.current.getBoundingClientRect();
+        const windowHeight = window.innerHeight;
+        const dropdownHeight = 240;
+        const spaceBelow = windowHeight - rect.bottom;
+        const shouldOpenUp = spaceBelow < dropdownHeight && rect.top > spaceBelow;
+
+        setPortalStyle({
+          position: "fixed",
+          top: shouldOpenUp ? "auto" : `${rect.bottom + 6}px`,
+          bottom: shouldOpenUp ? `${windowHeight - rect.top + 6}px` : "auto",
+          left: `${rect.left}px`,
+          width: `${rect.width}px`,
+          zIndex: 100005,
+          transformOrigin: shouldOpenUp ? "bottom" : "top",
+        });
+      };
+
+      updatePosition();
+
+      const handleScrollResize = (e) => {
+        if (
+          e &&
+          e.type === "scroll" &&
+          menuRef.current &&
+          menuRef.current.contains(e.target)
+        ) {
+          return;
+        }
+        updatePosition();
+      };
+
+      window.addEventListener("scroll", handleScrollResize, true);
+      window.addEventListener("resize", handleScrollResize);
+
+      return () => {
+        window.removeEventListener("scroll", handleScrollResize, true);
+        window.removeEventListener("resize", handleScrollResize);
+      };
+    }
+  }, [isOpen]);
+
+  // Click outside listener
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (e) => {
+      if (
+        triggerRef.current &&
+        !triggerRef.current.contains(e.target) &&
+        menuRef.current &&
+        !menuRef.current.contains(e.target)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isOpen]);
+
+  const filteredOptions = options.filter((opt) => {
+    if (!searchTerm) return true;
+    const term = searchTerm.toLowerCase();
+    const l = String(opt.label ?? opt.value ?? opt).toLowerCase();
+    return l.includes(term);
+  });
+
+  return (
+    <div className={`space-y-1.5 ${className}`}>
+      {label && (
+        <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1 flex items-center justify-between">
+          <span>
+            {label} {required && <span className="text-rose-500">*</span>}
+          </span>
+        </label>
+      )}
+
+      <div className="relative">
+        <button
+          ref={triggerRef}
+          type="button"
+          disabled={disabled}
+          onClick={() => !disabled && setIsOpen(!isOpen)}
+          className={`w-full h-11 flex items-center justify-between px-3.5 py-2 bg-slate-50 border ${
+            isOpen
+              ? "border-[#18254D]/40 ring-4 ring-[#18254D]/5 bg-white"
+              : "border-slate-200 hover:border-slate-300"
+          } rounded-xl text-sm font-semibold transition-all text-[#18254D] ${
+            disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+          }`}
+        >
+          <div className="flex items-center gap-2 truncate">
+            {activeOption?.icon && (
+              <span className="shrink-0">{activeOption.icon}</span>
+            )}
+            <span
+              className={
+                displayLabel
+                  ? "text-[#18254D] truncate font-semibold"
+                  : "text-slate-400 font-medium truncate"
+              }
+            >
+              {displayLabel || placeholder}
+            </span>
+          </div>
+          <ChevronDown
+            size={15}
+            className={`text-slate-400 shrink-0 transition-transform duration-200 ${
+              isOpen ? "rotate-180 text-[#18254D]" : ""
+            }`}
+          />
+        </button>
+
+        {isOpen &&
+          createPortal(
+            <div
+              ref={menuRef}
+              style={portalStyle}
+              className="fixed bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[100005] animate-pop flex flex-col"
+            >
+              {/* Header matching existing CRM UI */}
+              <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 flex items-center justify-between shrink-0">
+                <p className="text-[10px] font-bold text-white/60 tracking-wider uppercase">
+                  {headerTitle}
+                </p>
+                {searchable && (
+                  <span className="text-[9px] text-white/40 font-medium">
+                    {filteredOptions.length} items
+                  </span>
+                )}
+              </div>
+
+              {/* Search input if enabled */}
+              {searchable && (
+                <div className="p-2 border-b border-slate-100 bg-slate-50 shrink-0">
+                  <div className="relative">
+                    <Search
+                      size={13}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                      autoFocus
+                      type="text"
+                      placeholder="Type to filter..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="w-full pl-7 pr-3 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-[#18254D] placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Options List */}
+              <div className="max-h-[220px] overflow-y-auto custom-scrollbar p-1.5 space-y-0.5">
+                {filteredOptions.length > 0 ? (
+                  filteredOptions.map((opt) => {
+                    const optVal = opt.value ?? opt;
+                    const optLabel = opt.label ?? opt.value ?? opt;
+                    const isSelected = String(optVal) === String(value);
+
+                    return (
+                      <button
+                        key={String(optVal)}
+                        type="button"
+                        onClick={() => {
+                          onChange(optVal);
+                          setIsOpen(false);
+                          setSearchTerm("");
+                        }}
+                        className={`w-full text-left px-3 py-2 text-xs font-semibold tracking-wide transition-all rounded-xl flex items-center justify-between ${
+                          isSelected
+                            ? "bg-indigo-50 text-indigo-700 font-bold"
+                            : "text-[#18254D] hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          {opt.icon && (
+                            <span className="shrink-0">{opt.icon}</span>
+                          )}
+                          <span className="truncate">{optLabel}</span>
+                        </div>
+                        {isSelected && (
+                          <Check
+                            size={14}
+                            className="text-indigo-600 shrink-0"
+                          />
+                        )}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="py-3 text-center text-xs text-slate-400 font-medium">
+                    No options found
+                  </div>
+                )}
+              </div>
+            </div>,
+            document.body
+          )}
+      </div>
+    </div>
+  );
+};
+
 const ConvertToClientModal = ({
   isOpen,
   onClose,
   leadId,
   initialData = {},
   onSubmit,
-  clients = [],
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [onboardingData, setOnboardingData] = useState({
-    name:             initialData.name             || "",
-    email:            initialData.email            || "",
-    phone:            initialData.phone            || "",
-    clientType:       "New",
-    status:           "Active",
-    projectName:      "",
-    projectStatus:    "In Progress",
-    projectCategory:  initialData.projectCategory  || 1,
-    projectPriority:  "High",
-    projectDescription: "",
-    projectBudget:    "",
-    country:          initialData.country          || "India",
-    state:            initialData.state            || "",
-    currency:         initialData.currency         || "INR",
-    organisationName: initialData.organisationName || initialData.company || "",
-    clientStatus:     "Active",
-    onboardingDate:   new Date().toISOString().split("T")[0],
-    deadline:         "",
-    scopeDocument:    null,
-  });
+  // Form State
+  const [clientName, setClientName] = useState("");
+  const [clientNumber, setClientNumber] = useState("");
+  const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
+  const [clientOption, setClientOption] = useState("Non GST");
+  const [acquisition, setAcquisition] = useState("");
+  const [state, setState] = useState("");
+  const [gstNo, setGstNo] = useState("");
+  const [gstPercentage, setGstPercentage] = useState("");
+  const [currency, setCurrency] = useState("INR");
+  const [sezDocument, setSezDocument] = useState(null);
+  const [budget, setBudget] = useState("");
 
-  const [selectedExistingClientId, setSelectedExistingClientId] = useState(null);
-  const [existingClientSearch, setExistingClientSearch]         = useState("");
-  const [isExistingClientDropdownOpen, setIsExistingClientDropdownOpen] = useState(false);
-  const [isOnboardStatusDropdownOpen,  setIsOnboardStatusDropdownOpen]  = useState(false);
-  const [isOnboardPriorityDropdownOpen, setIsOnboardPriorityDropdownOpen] = useState(false);
-  const [isOnboardClientStatusDropdownOpen, setIsOnboardClientStatusDropdownOpen] = useState(false);
-  const [isOnboardCategoryDropdownOpen, setIsOnboardCategoryDropdownOpen] = useState(false);
+  const [projectName, setProjectName] = useState("");
+  const [projectType, setProjectType] = useState("Tech");
+  const [projectDescription, setProjectDescription] = useState("");
+  const [startDate, setStartDate] = useState(
+    new Date().toISOString().split("T")[0]
+  );
+  const [endDate, setEndDate] = useState("");
+  const [projectStatus, setProjectStatus] = useState("In Progress");
+  const [projectPriority, setProjectPriority] = useState("High");
+  const [scopeDocument, setScopeDocument] = useState(null);
+
+  // API Options State
+  const [acquisitionsList, setAcquisitionsList] = useState([]);
+  const [currenciesList, setCurrenciesList] = useState([]);
+  const [gstPercentagesList, setGstPercentagesList] = useState([]);
+  const [statesList, setStatesList] = useState([]);
+  const [isLoadingAPIs, setIsLoadingAPIs] = useState(false);
+
+  // Initialize data when opening or when initialData changes
+  useEffect(() => {
+    if (isOpen) {
+      setClientName(
+        initialData.clientName ||
+          initialData.name ||
+          initialData.contact_person ||
+          ""
+      );
+      setClientNumber(
+        initialData.clientNumber ||
+          initialData.phone ||
+          initialData.mobile ||
+          ""
+      );
+      setEmail(initialData.email || "");
+      setAddress(initialData.address || "");
+      setClientOption(initialData.clientOption || "Non GST");
+      setAcquisition(initialData.acquisition || "");
+      setState(initialData.state || "");
+      setGstNo(initialData.gstNo || "");
+      setGstPercentage(initialData.gstPercentage || "");
+      setCurrency(initialData.currency || "INR");
+      setSezDocument(null);
+      setBudget(
+        initialData.budget ||
+          initialData.projectBudget ||
+          initialData.estimated_budget ||
+          ""
+      );
+
+      setProjectName(
+        initialData.projectName ||
+          initialData.project_name ||
+          (initialData.name ? `${initialData.name} - Project` : "")
+      );
+      setProjectType(initialData.projectType || "Tech");
+      setProjectDescription(
+        initialData.projectDescription || initialData.description || ""
+      );
+      setStartDate(
+        initialData.startDate ||
+          initialData.onboardingDate ||
+          new Date().toISOString().split("T")[0]
+      );
+      setEndDate(initialData.endDate || initialData.deadline || "");
+      setProjectStatus(initialData.projectStatus || "In Progress");
+      setProjectPriority(initialData.projectPriority || "High");
+      setScopeDocument(null);
+    }
+  }, [isOpen, initialData]);
+
+  // Fetch API dropdown options
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let isMounted = true;
+    setIsLoadingAPIs(true);
+
+    const fetchData = async () => {
+      try {
+        const [acqRes, currRes, gstRes, stateRes] = await Promise.allSettled([
+          fetch(ACQUISITIONS_API).then((r) => r.json()),
+          fetch(CURRENCIES_API).then((r) => r.json()),
+          fetch(GST_PERCENTAGES_API).then((r) => r.json()),
+          fetch(STATES_API).then((r) => r.json()),
+        ]);
+
+        if (!isMounted) return;
+
+        // Acquisitions
+        if (acqRes.status === "fulfilled" && acqRes.value?.data) {
+          setAcquisitionsList(acqRes.value.data);
+        } else {
+          setAcquisitionsList([
+            { id: 1, name: "Direct" },
+            { id: 2, name: "Referral" },
+            { id: 3, name: "Website" },
+            { id: 4, name: "Social Media" },
+          ]);
+        }
+
+        // Currencies
+        if (currRes.status === "fulfilled" && currRes.value?.data) {
+          setCurrenciesList(currRes.value.data);
+        } else {
+          setCurrenciesList([
+            { id: 1, code: "INR" },
+            { id: 2, code: "USD" },
+            { id: 3, code: "EUR" },
+            { id: 4, code: "GBP" },
+          ]);
+        }
+
+        // GST Percentages
+        if (gstRes.status === "fulfilled" && gstRes.value?.data) {
+          setGstPercentagesList(gstRes.value.data);
+          if (!gstPercentage && gstRes.value.data.length > 0) {
+            const default18 = gstRes.value.data.find(
+              (g) => parseFloat(g.percentage) === 18
+            );
+            if (default18) setGstPercentage(default18.percentage);
+          }
+        } else {
+          setGstPercentagesList([
+            { id: 1, percentage: "18.00" },
+            { id: 2, percentage: "12.00" },
+            { id: 3, percentage: "5.00" },
+            { id: 4, percentage: "0.00" },
+          ]);
+        }
+
+        // States
+        if (stateRes.status === "fulfilled" && stateRes.value?.data) {
+          setStatesList(stateRes.value.data);
+        } else {
+          setStatesList([]);
+        }
+      } catch (err) {
+        console.error("Error fetching conversion modal dropdowns:", err);
+      } finally {
+        if (isMounted) setIsLoadingAPIs(false);
+      }
+    };
+
+    fetchData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleOnboardSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (onboardingData.clientType === "Existing") {
-      if (!selectedExistingClientId) {
-        toast.error("Please select an existing client.");
+    // Validations
+    if (!clientName.trim()) {
+      toast.error("Please enter Client Name.");
+      return;
+    }
+    if (!clientNumber.trim()) {
+      toast.error("Please enter Client Number.");
+      return;
+    }
+    if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) {
+      toast.error("Please enter a valid Email address.");
+      return;
+    }
+    if (!address.trim()) {
+      toast.error("Please enter Address.");
+      return;
+    }
+
+    if (clientOption === "GST") {
+      if (!gstNo.trim()) {
+        toast.error("Please enter GST No for GST Client.");
         return;
       }
-      const isValid = validateForm(onboardingData, {
-        projectName:        { required: true, label: "Project Name" },
-        projectDescription: { required: true, label: "Project Description" },
-        projectCategory:    { required: true, label: "Project Category" },
-        projectStatus:      { required: true, label: "Project Status" },
-        projectPriority:    { required: true, label: "Project Priority" },
-        projectBudget:      { required: true, type: "number", label: "Project Budget" },
-        onboardingDate:     { required: true, label: "Onboarding Date" },
-        deadline:           { required: true, label: "Deadline Date" },
-        scopeDocument:      { required: true, label: "Scope Document" },
-      });
-      if (!isValid) return;
-    } else {
-      const isValid = validateForm(onboardingData, {
-        name:               { required: true, minLength: 2, label: "Full Name" },
-        email:              { required: true, pattern: /^\S+@\S+\.\S+$/, label: "Email" },
-        phone:              { required: true, minLength: 10, label: "Phone Number" },
-        organisationName:   { required: true, label: "Organisation Name" },
-        country:            { required: true, label: "Client Country" },
-        state:              { required: true, label: "Client State" },
-        currency:           { required: true, label: "Client Currency" },
-        clientStatus:       { required: true, label: "Client Status" },
-        projectName:        { required: true, label: "Project Name" },
-        projectDescription: { required: true, label: "Project Description" },
-        projectCategory:    { required: true, label: "Project Category" },
-        projectStatus:      { required: true, label: "Project Status" },
-        projectPriority:    { required: true, label: "Project Priority" },
-        projectBudget:      { required: true, type: "number", label: "Project Budget" },
-        onboardingDate:     { required: true, label: "Onboarding Date" },
-        deadline:           { required: true, label: "Deadline Date" },
-        scopeDocument:      { required: true, label: "Scope Document" },
-      });
-      if (!isValid) return;
+      if (!gstPercentage) {
+        toast.error("Please select GST Percentage.");
+        return;
+      }
+    }
+
+    if (clientOption === "SEz/Others" && !sezDocument) {
+      toast.error("Please upload SEZ Document for SEz/Others option.");
+      return;
+    }
+
+    if (!projectName.trim()) {
+      toast.error("Please enter Project Name.");
+      return;
     }
 
     setIsSubmitting(true);
     try {
-      const submitData = {
-        ...onboardingData,
-        ...(onboardingData.clientType === "Existing" ? { existingClientId: selectedExistingClientId } : {}),
+      const payload = {
+        name: clientName.trim(),
+        clientName: clientName.trim(),
+        phone: clientNumber.trim(),
+        clientNumber: clientNumber.trim(),
+        email: email.trim(),
+        address: address.trim(),
+        clientOption,
+        acquisition,
+        state,
+        gstNo: clientOption === "GST" ? gstNo.trim() : "",
+        gstPercentage: clientOption === "GST" ? gstPercentage : "",
+        currency: currency || "INR",
+        sezDocument: clientOption === "SEz/Others" ? sezDocument : null,
+        budget,
+        projectBudget: budget,
+
+        projectName: projectName.trim(),
+        projectType,
+        projectDescription: projectDescription.trim(),
+        startDate,
+        onboardingDate: startDate,
+        endDate,
+        deadline: endDate,
+        projectStatus,
+        projectPriority,
+        scopeDocument,
       };
-      await onSubmit(leadId, submitData);
+
+      await onSubmit(leadId, payload);
       onClose();
-    } catch (error) {
-      toast.error("Failed to onboard lead.");
-      console.error("Failed to onboard lead:", error);
+    } catch (err) {
+      console.error("Submission failed:", err);
+      toast.error(err.message || "Failed to convert lead.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return createPortal(
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="absolute inset-0" onClick={onClose} />
-      <div className="relative z-10 bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-pop flex flex-col max-h-[90vh]">
-
+      <div className="relative z-10 bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-pop flex flex-col max-h-[92dvh]">
         {/* Header */}
-        <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 shrink-0">
+        <div className="p-5 sm:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-[#ECFDF5] text-[#10B981] rounded-xl flex items-center justify-center border border-[#A7F3D0] shadow-sm">
-              <UserCheck size={16} strokeWidth={2.5} />
+            <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center border border-emerald-100 shadow-sm">
+              <UserCheck size={20} strokeWidth={2.5} />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[#18254D] tracking-tight">Convert to Client</h3>
-              <p className="text-slate-400 text-[10px] font-bold uppercase tracking-wider mt-0.5">Onboard Lead to Active Status</p>
+              <h3 className="text-lg font-bold text-[#18254D] tracking-tight">
+                Lead to Client Conversion
+              </h3>
+              <p className="text-slate-400 text-xs font-semibold">
+                Onboard lead to active client & setup initial project
+              </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 hover:bg-slate-200 rounded-xl text-slate-400 transition-all">
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 hover:bg-slate-200/80 rounded-xl text-slate-400 hover:text-slate-600 transition-all"
+          >
             <X size={18} />
           </button>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleOnboardSubmit} className="p-6 space-y-5 overflow-y-auto no-scrollbar">
+        {/* Form Body */}
+        <form
+          onSubmit={handleSubmit}
+          className="flex flex-col flex-1 min-h-0 overflow-hidden"
+        >
+          <div className="p-5 sm:p-6 space-y-6 overflow-y-auto flex-1 no-scrollbar">
+            {/* ── SECTION 1: CLIENT DETAILS ── */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2.5 pb-1 border-b border-slate-100">
+                <Building2 size={16} className="text-indigo-600" />
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#18254D]">
+                  Client Details
+                </h4>
+              </div>
 
-          {/* Client Type (Hidden) */}
-
-          {/* Existing Client Dropdown */}
-          {onboardingData.clientType === "Existing" && (
-            <div className="space-y-3">
-              <div className="space-y-1.5 relative">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Client Name <span className="text-rose-500">*</span></label>
-                <div className="relative">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Client Name */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                    Client Name <span className="text-rose-500">*</span>
+                  </label>
                   <input
-                    type="text" placeholder="Search existing clients..."
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
-                    value={existingClientSearch}
-                    onChange={(e) => { setExistingClientSearch(e.target.value); setIsExistingClientDropdownOpen(true); if (!e.target.value) setSelectedExistingClientId(null); }}
-                    onFocus={() => setIsExistingClientDropdownOpen(true)}
+                    type="text"
+                    required
+                    placeholder="e.g. John Doe / ACME Corp"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all duration-200"
+                    value={clientName}
+                    onChange={(e) => setClientName(e.target.value)}
                   />
-                  <ChevronDown size={14} className={`absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-transform ${isExistingClientDropdownOpen ? "rotate-180" : ""}`} />
-                  {isExistingClientDropdownOpen && (
-                    <>
-                      <div className="fixed inset-0 z-[80]" onClick={() => setIsExistingClientDropdownOpen(false)} />
-                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top max-h-[200px] overflow-y-auto">
-                        <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0">
-                          <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Client</p>
-                        </div>
-                        {clients
-                          .filter((c) => c.status === "Active" && (!existingClientSearch || c.name?.toLowerCase().includes(existingClientSearch.toLowerCase()) || c.company?.toLowerCase().includes(existingClientSearch.toLowerCase())))
-                          .map((c) => (
-                            <button
-                              key={`existing-client-${c.id}`} type="button"
-                              onClick={() => {
-                                setSelectedExistingClientId(c.id);
-                                setExistingClientSearch(c.name);
-                                setIsExistingClientDropdownOpen(false);
-                                setOnboardingData((prev) => ({
-                                  ...prev,
-                                  organisationName: c.company || "",
-                                  country:  c.country  || "",
-                                  state:    c.state    || "",
-                                  currency: c.currency || "INR",
-                                  clientStatus:   c.status || "Active",
-                                  projectCategory: c.projectCategory || 1,
-                                }));
-                              }}
-                              className={`w-full text-left px-4 py-3 transition-colors ${selectedExistingClientId === c.id ? "bg-slate-100 border-l-4 border-[#18254D]" : "hover:bg-slate-50"}`}
-                            >
-                              <p className="text-[13px] font-bold text-[#18254D]">{c.name}</p>
-                              <p className="text-[11px] text-slate-400 font-medium mt-0.5">{c.email}{c.company ? ` · ${c.company}` : ""}</p>
-                            </button>
-                          ))}
-                        {clients.filter((c) => c.status === "Active" && (!existingClientSearch || c.name?.toLowerCase().includes(existingClientSearch.toLowerCase()))).length === 0 && (
-                          <p className="px-4 py-3 text-[12px] text-slate-400 font-bold text-center">No clients found</p>
-                        )}
-                      </div>
-                    </>
-                  )}
+                </div>
+
+                {/* Client Number */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                    Client Number <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="e.g. +91 9876543210"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all duration-200"
+                    value={clientNumber}
+                    onChange={(e) => setClientNumber(e.target.value)}
+                  />
+                </div>
+
+                {/* Email */}
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                    Email <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="e.g. client@company.com"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all duration-200"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
                 </div>
               </div>
-              {selectedExistingClientId && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="col-span-2 space-y-1">
-                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Organisation</label>
-                    <p className="px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-sm font-semibold text-[#18254D] truncate">{onboardingData.organisationName || "—"}</p>
+
+              {/* Choose Client Option ---> MATCHING PILL BUTTONS UI */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                  Choose Client Option <span className="text-rose-500">*</span>
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  {CLIENT_OPTIONS.map((opt) => {
+                    const isSelected = clientOption === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setClientOption(opt.value)}
+                        className={`px-6 py-2.5 rounded-2xl text-sm font-bold transition-all duration-200 border ${
+                          isSelected
+                            ? "bg-[#18254D] text-white border-[#18254D] shadow-sm"
+                            : "bg-white text-[#18254D] border-slate-200 hover:border-slate-300 font-semibold"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Address */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                  Address <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="Enter full address..."
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all duration-200 resize-none"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Acquisition ---> CUSTOM DROPDOWN (FROM API) */}
+                <CustomDropdown
+                  label="Acquisition"
+                  headerTitle="Select Acquisition"
+                  searchable={true}
+                  value={acquisition}
+                  onChange={(val) => setAcquisition(val)}
+                  options={acquisitionsList.map((a) => ({
+                    label: a.name,
+                    value: a.name,
+                  }))}
+                  placeholder="Select Acquisition"
+                />
+
+                {/* Choose State ---> CUSTOM DROPDOWN (FROM API) */}
+                <CustomDropdown
+                  label="Choose State"
+                  headerTitle="Select State"
+                  searchable={true}
+                  value={state}
+                  onChange={(val) => setState(val)}
+                  options={statesList.map((s) => ({
+                    label: s.name,
+                    value: s.name,
+                  }))}
+                  placeholder="Select State"
+                />
+
+                {/* Conditional GST fields if clientOption === "GST" */}
+                {clientOption === "GST" && (
+                  <>
+                    {/* Enter GST No */}
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                        Enter GST No <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. 36AAACH7409R1ZZ"
+                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all uppercase"
+                        value={gstNo}
+                        onChange={(e) => setGstNo(e.target.value)}
+                      />
+                    </div>
+
+                    {/* Enter GST Percentage ---> CUSTOM DROPDOWN (FROM API) */}
+                    <CustomDropdown
+                      label="Enter GST Percentage"
+                      required
+                      headerTitle="Select GST Percentage"
+                      value={gstPercentage}
+                      onChange={(val) => setGstPercentage(val)}
+                      options={gstPercentagesList.map((gst) => ({
+                        label: `${parseFloat(gst.percentage)}%`,
+                        value: gst.percentage,
+                      }))}
+                      placeholder="Select GST %"
+                    />
+                  </>
+                )}
+
+                {/* Currency ---> CUSTOM DROPDOWN (FROM API) */}
+                <CustomDropdown
+                  label="Currency"
+                  headerTitle="Select Currency"
+                  searchable={true}
+                  value={currency}
+                  onChange={(val) => setCurrency(val)}
+                  options={currenciesList.map((c) => ({
+                    label: c.inr_rate && c.code !== "INR" ? `${c.code} (1 ${c.code} = ₹${c.inr_rate})` : c.code,
+                    value: c.code,
+                  }))}
+                  placeholder="Select Currency"
+                />
+
+                {/* Budget */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                    Budget
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">
+                      {currency === "USD" ? "$" : currency === "EUR" ? "€" : "₹"}
+                    </span>
+                    <input
+                      type="number"
+                      placeholder="e.g. 50000"
+                      className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 outline-none transition-all"
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                    />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Country</label>
-                    <p className="px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-sm font-semibold text-[#18254D] truncate">{onboardingData.country || "—"}</p>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Currency</label>
-                    <p className="px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl text-sm font-semibold text-[#18254D] truncate">{onboardingData.currency || "—"}</p>
+                </div>
+              </div>
+
+              {/* SEZ ---> File Upload (Shown if SEz/Others) */}
+              {clientOption === "SEz/Others" && (
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                    SEZ Document <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative border-2 border-dashed border-slate-200 rounded-2xl p-4 hover:border-indigo-500 transition-colors bg-slate-50/50 text-center">
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                      onChange={(e) => setSezDocument(e.target.files[0] || null)}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                    <div className="flex flex-col items-center justify-center gap-1.5">
+                      <Upload size={20} className="text-indigo-600" />
+                      <p className="text-xs font-semibold text-[#18254D]">
+                        {sezDocument ? sezDocument.name : "Upload SEZ Document (PDF or Docs)"}
+                      </p>
+                      <p className="text-[10px] text-slate-400">Click or drag file here</p>
+                    </div>
                   </div>
                 </div>
               )}
             </div>
-          )}
 
-          {/* New Client Fields */}
-          {onboardingData.clientType === "New" && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="h-[2px] w-6 bg-slate-300 rounded-full" />
-                <h4 className="text-[11px] font-black text-slate-400 tracking-wider uppercase">Client Details</h4>
-                <div className="h-[2px] flex-1 bg-slate-100 rounded-full" />
+            {/* ── SECTION 2: PROJECT DETAILS ── */}
+            <div className="space-y-4 pt-2">
+              <div className="flex items-center gap-2.5 pb-1 border-b border-slate-100">
+                <FileText size={16} className="text-indigo-600" />
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#18254D]">
+                  Project Details
+                </h4>
               </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Client Name <span className="text-rose-500">*</span></label>
-                  <input disabled readOnly type="text" className="w-full px-4 py-2.5 bg-slate-100 text-slate-500 cursor-not-allowed border border-slate-200 rounded-xl text-sm font-semibold outline-none" value={onboardingData.name} />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Email <span className="text-rose-500">*</span></label>
-                  <input disabled readOnly type="email" className="w-full px-4 py-2.5 bg-slate-100 text-slate-500 cursor-not-allowed border border-slate-200 rounded-xl text-sm font-semibold outline-none" value={onboardingData.email} />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Phone <span className="text-rose-500">*</span></label>
-                  <input disabled readOnly type="tel" className="w-full px-4 py-2.5 bg-slate-100 text-slate-500 cursor-not-allowed border border-slate-200 rounded-xl text-sm font-semibold outline-none" value={onboardingData.phone} />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Organisation Name <span className="text-rose-500">*</span></label>
-                  <input type="text" placeholder="e.g. Acme Corp" className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200" value={onboardingData.organisationName} onChange={(e) => setOnboardingData({ ...onboardingData, organisationName: e.target.value })} />
-                </div>
-
-                <SearchableDropdown
-                  label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Client Country <span className="text-rose-500">*</span></span>}
-                  required
-                  options={countries.map((c) => ({ name: c.name, value: c.name, code: c.code }))}
-                  value={onboardingData.country}
-                  onChange={(val) => {
-                    const selectedCountry = countries.find((c) => c.name === val || c.code === val);
-                    const countryCurrency = countryToCurrency[val] || (selectedCountry ? countryToCurrency[selectedCountry.name] : null);
-                    setOnboardingData({ ...onboardingData, country: selectedCountry ? selectedCountry.name : val, currency: countryCurrency ? countryCurrency.code : onboardingData.currency, state: "" });
-                  }}
-                  placeholder="Select Country"
-                />
-
-                {countryToStates[onboardingData.country] ? (
-                  <SearchableDropdown
-                    label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Client State <span className="text-rose-500">*</span></span>}
-                    required
-                    options={countryToStates[onboardingData.country]}
-                    value={onboardingData.state}
-                    onChange={(val) => setOnboardingData({ ...onboardingData, state: val })}
-                    placeholder="Select State"
-                  />
-                ) : (
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Client State <span className="text-rose-500">*</span></label>
-                    <input type="text" placeholder="e.g. State/Province" className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200" value={onboardingData.state} onChange={(e) => setOnboardingData({ ...onboardingData, state: e.target.value })} />
-                  </div>
-                )}
-
-                <SearchableDropdown
-                  label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Client Currency <span className="text-rose-500">*</span></span>}
-                  required
-                  options={commonCurrencies.map((c) => ({ name: `${c.code} (${c.symbol})`, code: c.code }))}
-                  value={onboardingData.currency}
-                  onChange={(val) => setOnboardingData({ ...onboardingData, currency: val })}
-                  placeholder="Select Currency"
-                />
-
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Client Status <span className="text-rose-500">*</span></label>
-                  <div className="relative">
-                    <button type="button" onClick={() => setIsOnboardClientStatusDropdownOpen(!isOnboardClientStatusDropdownOpen)} className="w-full h-10 flex items-center justify-between px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-[#18254D]/30 transition-all text-[#18254D]">
-                      <span>{onboardingData.clientStatus}</span>
-                      <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${isOnboardClientStatusDropdownOpen ? "rotate-180" : ""}`} />
-                    </button>
-                    {isOnboardClientStatusDropdownOpen && (
-                      <>
-                        <div className="fixed inset-0 z-[80]" onClick={() => setIsOnboardClientStatusDropdownOpen(false)} />
-                        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top">
-                          <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10"><p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Status</p></div>
-                          {["Active", "Inactive"].map((status) => (
-                            <button key={status} type="button" onClick={() => { setOnboardingData({ ...onboardingData, clientStatus: status }); setIsOnboardClientStatusDropdownOpen(false); }} className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${onboardingData.clientStatus === status ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}>{status}</button>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Project Details */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 pt-2">
-              <div className="h-[2px] w-6 bg-slate-300 rounded-full" />
-              <h4 className="text-[11px] font-black text-slate-400 tracking-wider uppercase">Project Details</h4>
-              <div className="h-[2px] flex-1 bg-slate-100 rounded-full" />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="col-span-2 space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Project Name <span className="text-rose-500">*</span></label>
-                <input type="text" placeholder="e.g. Website Redesign" className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200" value={onboardingData.projectName} onChange={(e) => setOnboardingData({ ...onboardingData, projectName: e.target.value })} />
-              </div>
-              <div className="col-span-2 space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Project Description <span className="text-rose-500">*</span></label>
-                <textarea rows={3} placeholder="Brief overview of the project scope..." className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200 resize-none" value={onboardingData.projectDescription} onChange={(e) => setOnboardingData({ ...onboardingData, projectDescription: e.target.value })} />
-              </div>
-
-              {/* Category */}
-              <div className="col-span-2 space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Project Category <span className="text-rose-500">*</span></label>
-                <div className="relative">
-                  <button type="button" onClick={() => setIsOnboardCategoryDropdownOpen(!isOnboardCategoryDropdownOpen)} className="w-full h-10 flex items-center justify-between px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-[#18254D]/30 transition-all text-[#18254D]">
-                    <span>{CATEGORY_MAP[onboardingData.projectCategory] || "Select Category"}</span>
-                    <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${isOnboardCategoryDropdownOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {isOnboardCategoryDropdownOpen && (
-                    <>
-                      <div className="fixed inset-0 z-[80]" onClick={() => setIsOnboardCategoryDropdownOpen(false)} />
-                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top">
-                        <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10"><p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Category</p></div>
-                        {[1, 2].map((catId) => (
-                          <button key={`cat-${catId}`} type="button" onClick={() => { setOnboardingData({ ...onboardingData, projectCategory: catId }); setIsOnboardCategoryDropdownOpen(false); }} className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${onboardingData.projectCategory === catId ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}>{CATEGORY_MAP[catId]}</button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Status */}
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Project Status <span className="text-rose-500">*</span></label>
-                <div className="relative">
-                  <button type="button" onClick={() => setIsOnboardStatusDropdownOpen(!isOnboardStatusDropdownOpen)} className="w-full h-10 flex items-center justify-between px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-[#18254D]/30 transition-all text-[#18254D]">
-                    <span>{onboardingData.projectStatus}</span>
-                    <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${isOnboardStatusDropdownOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {isOnboardStatusDropdownOpen && (
-                    <>
-                      <div className="fixed inset-0 z-[80]" onClick={() => setIsOnboardStatusDropdownOpen(false)} />
-                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top">
-                        <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10"><p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Status</p></div>
-                        {["Hold", "In Progress", "Completed"].map((status) => (
-                          <button key={status} type="button" onClick={() => { setOnboardingData({ ...onboardingData, projectStatus: status }); setIsOnboardStatusDropdownOpen(false); }} className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${onboardingData.projectStatus === status ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}>{status}</button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Priority */}
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Project Priority <span className="text-rose-500">*</span></label>
-                <div className="relative">
-                  <button type="button" onClick={() => setIsOnboardPriorityDropdownOpen(!isOnboardPriorityDropdownOpen)} className="w-full h-10 flex items-center justify-between px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-[#18254D]/30 transition-all text-[#18254D]">
-                    <span>{onboardingData.projectPriority}</span>
-                    <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${isOnboardPriorityDropdownOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {isOnboardPriorityDropdownOpen && (
-                    <>
-                      <div className="fixed inset-0 z-[80]" onClick={() => setIsOnboardPriorityDropdownOpen(false)} />
-                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top">
-                        <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10"><p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Priority</p></div>
-                        {["High", "Medium", "Low"].map((level) => (
-                          <button key={level} type="button" onClick={() => { setOnboardingData({ ...onboardingData, projectPriority: level }); setIsOnboardPriorityDropdownOpen(false); }} className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${onboardingData.projectPriority === level ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}>{level}</button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Budget */}
-              <div className="col-span-2 space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Project Budget ({onboardingData.currency || "INR"}) <span className="text-rose-500">*</span></label>
-                <div className="relative">
-                  <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">{commonCurrencies.find((c) => c.code === onboardingData.currency)?.symbol || "₹"}</div>
-                  <input type="text" placeholder={onboardingData.currency === "USD" ? "e.g. 5,000" : "e.g. 5,00,000"} className="w-full pl-8 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200" value={formatBudget(onboardingData.projectBudget, onboardingData.currency)} onChange={(e) => setOnboardingData({ ...onboardingData, projectBudget: parseBudget(e.target.value) })} />
-                </div>
-              </div>
-
-              {/* Onboarding Date */}
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Onboarding Date <span className="text-rose-500">*</span></label>
-                <DatePicker value={onboardingData.onboardingDate} onChange={(val) => setOnboardingData({ ...onboardingData, onboardingDate: val })} />
-              </div>
-
-              {/* Deadline */}
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Deadline (Tentative) <span className="text-rose-500">*</span></label>
-                <DatePicker value={onboardingData.deadline} onChange={(val) => setOnboardingData({ ...onboardingData, deadline: val })} />
-              </div>
-
-              {/* Scope Document */}
-              <div className="col-span-2 space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Scope Document <span className="text-rose-500">*</span></label>
-                <div className="relative group">
+                {/* Project Name */}
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                    Project Name <span className="text-rose-500">*</span>
+                  </label>
                   <input
-                    required type="file" accept="application/pdf"
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                    onChange={(e) => {
-                      const file = e.target.files[0];
-                      if (file) {
-                        if (file.type !== "application/pdf") { toast.error("Please upload only PDF documents."); e.target.value = ""; return; }
-                        setOnboardingData({ ...onboardingData, scopeDocument: file });
-                      }
-                    }}
+                    type="text"
+                    required
+                    placeholder="e.g. Website Redesign"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all duration-200"
+                    value={projectName}
+                    onChange={(e) => setProjectName(e.target.value)}
                   />
-                  <div className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl group-hover:border-[#18254D]/30 group-hover:bg-white transition-all flex items-center gap-3">
-                    <div className="p-2 bg-white border border-slate-200 rounded-lg shadow-sm"><Upload size={16} className="text-slate-500" /></div>
-                    <span className={`text-sm font-semibold ${onboardingData.scopeDocument ? "text-[#18254D]" : "text-slate-400"}`}>
-                      {onboardingData.scopeDocument instanceof File ? onboardingData.scopeDocument.name : "Upload scope document (PDF)"}
-                    </span>
+                </div>
+              </div>
+
+              {/* Project Type ---> MATCHING PILL BUTTONS UI */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                  Project Type
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  {PROJECT_TYPES.map((type) => {
+                    const isSelected = projectType === type.value;
+                    return (
+                      <button
+                        key={type.value}
+                        type="button"
+                        onClick={() => setProjectType(type.value)}
+                        className={`px-6 py-2.5 rounded-2xl text-sm font-bold transition-all duration-200 border ${
+                          isSelected
+                            ? "bg-[#18254D] text-white border-[#18254D] shadow-sm"
+                            : "bg-white text-[#18254D] border-slate-200 hover:border-slate-300 font-semibold"
+                        }`}
+                      >
+                        {type.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Project Description */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                  Project Description
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Summary of project requirements..."
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all resize-none"
+                  value={projectDescription}
+                  onChange={(e) => setProjectDescription(e.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Project Start Date */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                    Project Start Date
+                  </label>
+                  <DatePicker
+                    value={startDate}
+                    onChange={(date) => setStartDate(date)}
+                    placeholder="Select Start Date"
+                  />
+                </div>
+
+                {/* Project End Date */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                    Project End Date
+                  </label>
+                  <DatePicker
+                    value={endDate}
+                    onChange={(date) => setEndDate(date)}
+                    placeholder="Select End Date"
+                  />
+                </div>
+
+                {/* Project Status ---> CUSTOM DROPDOWN */}
+                <CustomDropdown
+                  label="Project Status"
+                  headerTitle="Select Project Status"
+                  value={projectStatus}
+                  onChange={(val) => setProjectStatus(val)}
+                  options={PROJECT_STATUSES}
+                  placeholder="Select Project Status"
+                />
+
+                {/* Project Priority ---> CUSTOM DROPDOWN */}
+                <CustomDropdown
+                  label="Project Priority"
+                  headerTitle="Select Project Priority"
+                  value={projectPriority}
+                  onChange={(val) => setProjectPriority(val)}
+                  options={PROJECT_PRIORITIES}
+                  placeholder="Select Project Priority"
+                />
+              </div>
+
+              {/* Project Scope Document */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
+                  Project Scope Document
+                </label>
+                <div className="relative border-2 border-dashed border-slate-200 rounded-2xl p-4 hover:border-indigo-500 transition-colors bg-slate-50/50 text-center">
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx"
+                    onChange={(e) => setScopeDocument(e.target.files[0] || null)}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                  <div className="flex flex-col items-center justify-center gap-1.5">
+                    <Upload size={20} className="text-indigo-600" />
+                    <p className="text-xs font-semibold text-[#18254D]">
+                      {scopeDocument ? scopeDocument.name : "Upload Scope Document (PDF / DOC)"}
+                    </p>
+                    <p className="text-[10px] text-slate-400">Click or drag file here</p>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Submit */}
-          <div className="pt-2">
+          {/* Footer Submit */}
+          <div className="p-4 sm:p-6 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-200/70 rounded-xl transition-all"
+            >
+              Cancel
+            </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-12 bg-[#18254D] text-white rounded-xl text-xs font-bold tracking-wider shadow-lg active:scale-[0.97] transition-all hover:bg-[#1e2e5e] hover:shadow-xl flex items-center justify-center gap-2 group/btn disabled:opacity-70 disabled:cursor-not-allowed"
+              className="px-6 py-2.5 bg-[#18254D] hover:bg-[#203166] text-white rounded-xl text-xs font-bold tracking-wider shadow-lg shadow-indigo-900/10 active:scale-[0.98] transition-all flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {isSubmitting
-                ? (<><span>Converting...</span><Loader2 size={16} className="animate-spin" /></>)
-                : (<><UserCheck size={14} strokeWidth={2.5} className="group-hover/btn:translate-x-0.5 transition-transform" /><span>Convert to Client</span></>)
-              }
+              {isSubmitting ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" />
+                  <span>Converting...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 size={15} />
+                  <span>Convert to Client</span>
+                </>
+              )}
             </button>
           </div>
         </form>

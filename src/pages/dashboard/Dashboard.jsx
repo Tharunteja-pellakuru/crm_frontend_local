@@ -613,7 +613,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
             {/* Icons Group */}
             <div className="flex items-center gap-3 order-1">
               {/* App Switcher */}
-              {currentUser?.role === 'Administrator' && (
+              {currentUser?.role === 'Super Admin' && (
                 <div className="relative shrink-0 group">
                 <button
                   onClick={() => setShowAppSwitcher(!showAppSwitcher)}
@@ -851,9 +851,9 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                   {currentUser?.full_name || 'Careers Admin'}
                 </p>
                 <p className="text-[16px] font-bold sm:text-[11px] text-slate-700  tracking-[0.15em] leading-none">
-                  {currentUser?.role === 'Administrator'
+                  {currentUser?.role === 'Super Admin'
                     ? 'Super Admin'
-                    : (currentUser?.role ? (currentUser.role.toUpperCase().includes('ROLE') ? currentUser.role.toUpperCase() : `${currentUser.role.toUpperCase()} ROLE`) : 'SUPER ADMIN ROLE')}
+                    : (currentUser?.role ? (currentUser.role.toUpperCase().includes('ROLE') ? currentUser.role.toUpperCase() : `${currentUser.role.toUpperCase()} `) : 'SUPER ADMIN')}
                 </p>
               </div>
               {currentUser?.image ? (

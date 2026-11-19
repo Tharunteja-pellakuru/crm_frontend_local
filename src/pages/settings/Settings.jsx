@@ -907,8 +907,6 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
                 const EXPORT_OPTIONS = [
                   { label: "Enquiries",  type: "enquiries",    filename: "enquiries_export.xlsx" },
                   { label: "Leads",      type: "leads",        filename: "leads_export.xlsx" },
-                  { label: "Clients",    type: "clients",      filename: "clients_export.xlsx" },
-                  { label: "Projects",   type: "projects",     filename: "projects_export.xlsx" },
                   { label: "Follow-ups", type: "followups",    filename: "followups_export.xlsx" },
                   { label: "All Data",   type: "all-crm-data", filename: "all_crm_data_export.xlsx" }
                 ];

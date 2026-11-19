@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { toast } from "react-hot-toast";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "../../hooks/useScrollLock";
@@ -31,6 +31,7 @@ import {
   ChevronLeft,
   PlayCircle,
   PauseCircle,
+  RotateCcw,
 } from "lucide-react";
 import DatePicker from "../../components/ui/DatePicker";
 import {
@@ -212,8 +213,13 @@ const ProjectCard = ({
           <div className="font-bold text-[13px] text-[#18254D] tracking-tight leading-none mb-1 group-hover:text-secondary transition-colors truncate">
             {project.name}
           </div>
-          <div className="text-[12px] font-medium text-slate-400 truncate">
-            {project.description || "No description provided"}
+          <div className="text-[12px] font-medium text-slate-400 truncate flex items-center gap-1.5">
+            {project.projectType && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-100/60 shrink-0">
+                {project.projectType}
+              </span>
+            )}
+            <span className="truncate">{project.description || "No description provided"}</span>
           </div>
         </div>
       </td>
@@ -222,7 +228,7 @@ const ProjectCard = ({
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-2 h-2 rounded-full bg-secondary shrink-0" />
           <span className="text-[12px] font-semibold text-slate-600 truncate">
-            {client?.name || client?.company || "System"}
+            {client?.name || client?.company || project.client || project.clientName || "-"}
           </span>
         </div>
       </td>
@@ -230,7 +236,7 @@ const ProjectCard = ({
       <td className="px-4 py-5 border-y border-slate-100">
         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border tracking-wider uppercase ${priorityStyle.badge}`}>
           <PriorityIcon size={10} />
-          {project.priority || "MEDIUM"}
+          {project.priority || "-"}
         </span>
       </td>
 
@@ -244,7 +250,7 @@ const ProjectCard = ({
                   day: "numeric",
                   year: "numeric",
                 })
-              : "N/A"}
+              : "-"}
           </span>
         </div>
       </td>
@@ -259,14 +265,14 @@ const ProjectCard = ({
                   day: "numeric",
                   year: "numeric",
                 })
-              : "N/A"}
+              : "-"}
           </span>
         </div>
       </td>
 
       <td className="px-4 py-5 border-y border-slate-100">
         <span className="text-[12px] font-semibold text-slate-600 truncate block">
-          {project.createdByName || "System"}
+          {project.createdByName || "-"}
         </span>
       </td>
 
@@ -342,14 +348,32 @@ const ProjectCard = ({
 
 
 const ProjectBoard = ({
-  projects,
-  clients,
+  projects = [],
+  loading = false,
+  clients = [],
   onAddProject,
   onAddClient,
   onSelectProject,
   onUpdateProject,
   onDeleteProject,
+  onRefreshProjects,
 }) => {
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleSyncClick = async () => {
+    if (onRefreshProjects) {
+      setIsRefreshing(true);
+      try {
+        await onRefreshProjects();
+        toast.success("Projects synced from HR Portal!");
+      } catch (e) {
+        toast.error("Failed to sync projects");
+      } finally {
+        setIsRefreshing(false);
+      }
+    }
+  };
+
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedPriority, setSelectedPriority] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
@@ -489,14 +513,20 @@ const ProjectBoard = ({
       !query ||
       p.name?.toLowerCase().includes(query) ||
       p.description?.toLowerCase().includes(query) ||
+      p.client?.toLowerCase().includes(query) ||
+      p.clientName?.toLowerCase().includes(query) ||
+      p.projectType?.toLowerCase().includes(query) ||
       matchedClient?.company?.toLowerCase().includes(query) ||
       matchedClient?.name?.toLowerCase().includes(query);
     return matchesStatus && matchesCategory && matchesPriority && matchesSearch;
   }).sort((a, b) => {
-    if (!a.deadline && !b.deadline) return 0;
-    if (!a.deadline) return 1;
-    if (!b.deadline) return -1;
-    return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+    const idA = parseInt(a.id, 10) || 0;
+    const idB = parseInt(b.id, 10) || 0;
+    if (idA && idB) return idB - idA;
+    if (!a.onboardingDate && !b.onboardingDate) return 0;
+    if (!a.onboardingDate) return 1;
+    if (!b.onboardingDate) return -1;
+    return new Date(b.onboardingDate).getTime() - new Date(a.onboardingDate).getTime();
   });
   const RECORDS_PER_PAGE = 10;
   const totalPages = Math.ceil(filteredProjects.length / RECORDS_PER_PAGE);
@@ -641,10 +671,25 @@ const ProjectBoard = ({
               Manage and track all your projects and their delivery status.
             </p>
           </div>
-          <div className="w-full lg:w-auto">
+          <div className="w-full lg:w-auto flex items-center gap-2.5">
+            {onRefreshProjects && (
+              <button
+                type="button"
+                onClick={handleSyncClick}
+                disabled={isRefreshing || loading}
+                className="flex items-center justify-center gap-2 px-3.5 py-2.5 bg-white border border-slate-200 text-[#18254D] rounded-2xl hover:bg-slate-50 hover:border-slate-300 transition-all text-[13px] font-bold tracking-wider shadow-sm active:scale-95 disabled:opacity-60"
+                title="Sync Projects from HR Portal"
+              >
+                <RotateCcw
+                  size={15}
+                  className={`${isRefreshing || loading ? "animate-spin text-indigo-600" : "text-slate-500"}`}
+                />
+                <span>Sync HR Portal</span>
+              </button>
+            )}
             <button
               onClick={() => { setEditingProject(null); setShowAddModal(true); }}
-              className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#18254D] text-white rounded-2xl hover:bg-slate-800 transition-all text-[13px] font-bold tracking-wider shadow-lg active:scale-95 group"
+              className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-[#18254D] text-white rounded-2xl hover:bg-slate-800 transition-all text-[13px] font-bold tracking-wider shadow-lg active:scale-95 group"
             >
               <Plus
                 size={16}
@@ -937,7 +982,19 @@ const ProjectBoard = ({
                     onDelete={setProjectToDelete}
                   />
                 ))}
-                {filteredProjects.length === 0 && (
+                {loading && currentProjects.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-10 py-24 text-center">
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <Loader2 size={28} className="animate-spin text-indigo-600 mb-2" />
+                        <p className="text-[13px] font-bold text-[#18254D] tracking-wider">
+                          Loading Projects from HR Portal...
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                {!loading && filteredProjects.length === 0 && (
                   <tr>
                     <td colSpan={7} className="px-10 py-32 text-center">
                       <div className="text-slate-300 p-4 rounded-xl mb-4 flex items-center justify-center mx-auto">
@@ -982,27 +1039,27 @@ const ProjectBoard = ({
                       <div className="font-bold text-sm text-[#18254D] truncate">{project.name || project.projectName}</div>
                       <div className="text-xs text-slate-400 truncate flex items-center gap-1.5 mt-0.5">
                         <div className="w-1.5 h-1.5 rounded-full bg-secondary shrink-0" />
-                        <span>{client ? (client.name || client.company) : "System"}</span>
+                        <span>{client ? (client.name || client.company) : (project.client || project.clientName || "-")}</span>
                       </div>
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1.5 shrink-0 ml-2">
                     <span className={`px-2.5 py-1 rounded-lg text-[9px] font-black tracking-widest uppercase border flex items-center gap-1.5 shadow-sm ${project.status === "Completed" ? "bg-emerald-50 text-emerald-600 border-emerald-100" : project.status === "In Progress" ? "bg-amber-50 text-amber-600 border-amber-100" : "bg-slate-50 text-slate-600 border-slate-100"}`}>
-                      {project.status}
+                      {project.status || "-"}
                     </span>
                     <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border tracking-wider uppercase flex items-center gap-1 ${priorityBadge}`}>
                       <PriorityIcon size={10} />
-                      {project.priority || "MEDIUM"}
+                      {project.priority || "-"}
                     </span>
                   </div>
                 </div>
                 
                 <div className="mb-4 text-[12px] font-medium text-slate-400 line-clamp-2 leading-relaxed">
-                  {project.description || "No description provided"}
+                  {project.description || "-"}
                 </div>
 
                 <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[12px] font-medium text-slate-500">
-                  Created By: <span className="font-semibold text-slate-700">{project.createdByName || "System"}</span>
+                  Created By: <span className="font-semibold text-slate-700">{project.createdByName || "-"}</span>
                 </div>
                 <div className="space-y-3 mb-4">
                   <div className="grid grid-cols-2 gap-2">
@@ -1010,14 +1067,14 @@ const ProjectBoard = ({
                        <span className="text-slate-400 block mb-1">Onboard Date</span>
                        <div className="flex items-center gap-1.5 font-semibold text-[#18254D]">
                          <Calendar size={12} className="text-secondary shrink-0" />
-                         <span>{project.onboardingDate ? new Date(project.onboardingDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "N/A"}</span>
+                         <span>{project.onboardingDate ? new Date(project.onboardingDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "-"}</span>
                        </div>
                      </div>
                      <div className="text-[11px]">
                        <span className="text-slate-400 block mb-1">Deadline</span>
                        <div className="flex items-center gap-1.5 font-semibold text-[#18254D]">
                          <Calendar size={12} className="text-secondary shrink-0" />
-                         <span>{project.deadline ? new Date(project.deadline).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "N/A"}</span>
+                         <span>{project.deadline ? new Date(project.deadline).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "-"}</span>
                        </div>
                      </div>
                   </div>

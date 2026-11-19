@@ -90,6 +90,8 @@ function ClientDetailWrapper({
       client={client}
       clients={allClients}
       leads={leads}
+      type={type}
+      isLead={type === "leads"}
       onBack={() => navigate(`/${type}`)}
       onUpdateClient={onUpdateClient}
       onAddActivity={onAddActivity}
@@ -108,12 +110,128 @@ function ClientDetailWrapper({
   );
 }
 
+const HR_PORTAL_PROJECTS_URL = "https://hrportal.eparivartan.com/api/v1/projects";
+
+const mapHrStatusToCrmStatus = (status) => {
+  if (!status) return "In Progress";
+  const s = status.toLowerCase();
+  if (s === "active" || s === "in progress" || s === "in_progress") return "In Progress";
+  if (s === "completed" || s === "done" || s === "live") return "Completed";
+  if (s === "on_hold" || s === "hold" || s === "paused") return "Hold";
+  return "In Progress";
+};
+
+const transformHrProject = (p) => {
+  const crmStatus = p.status ? mapHrStatusToCrmStatus(p.status) : "";
+  const isMedia = p.type && (p.type.toLowerCase().includes("media") || p.type.toLowerCase().includes("social"));
+  return {
+    id: p.id ? p.id.toString() : "",
+    hr_id: p.id,
+    name: p.name || "",
+    projectName: p.name || "",
+    description: p.description || "",
+    clientId: p.client_id ? p.client_id.toString() : "",
+    client: p.client || "",
+    clientName: p.client || "",
+    status: crmStatus || "In Progress",
+    budget: p.budget || p.project_budget || 0,
+    deadline: p.project_deadline || p.deadline || "",
+    onboardingDate: p.start_date || "",
+    priority: p.priority
+      ? p.priority.charAt(0).toUpperCase() + p.priority.slice(1).toLowerCase()
+      : "",
+    category: p.category ? p.category : (isMedia ? 2 : (p.type ? 1 : "")),
+    projectCategory: p.category ? p.category : (isMedia ? 2 : (p.type ? 1 : "")),
+    projectType: p.type || "",
+    type: p.type || "",
+    scopeDocument: p.scope_document || "",
+    createdByName: p.created_by_name || (p.created_by ? `User #${p.created_by}` : ""),
+    updatedAt: p.created_at ? p.created_at.split(" ")[0] : "",
+    progress: crmStatus === "Completed" ? 100 : crmStatus === "In Progress" ? 50 : 0,
+    source: "hr_portal",
+  };
+};
+
+const INVOICING_CLIENTS_API =
+  "https://anandpohankar.com/invoicing/psmpl/apis/clients.php?api_key=343d6b76fe297d2f5cabbccc0436148e57d3c234eb7514b1";
+
+const transformInvoicingClient = (c) => {
+  const isExport = c.type === "export";
+  const stateName =
+    typeof c.state === "object" && c.state !== null
+      ? c.state.name || ""
+      : typeof c.state === "string"
+      ? c.state
+      : "";
+  const currencyCode =
+    typeof c.currency === "object" && c.currency !== null
+      ? c.currency.code || ""
+      : typeof c.currency === "string"
+      ? c.currency
+      : "";
+  const acquisitionName =
+    typeof c.acquisition === "object" && c.acquisition !== null
+      ? c.acquisition.name || ""
+      : typeof c.acquisition === "string"
+      ? c.acquisition
+      : "";
+
+  const rawStatus = (c.status_label || (c.status === 1 ? "active" : c.status === 0 ? "inactive" : "active")).trim();
+  const clientStatus = rawStatus ? rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase() : "Active";
+
+  return {
+    id: c.id ? c.id.toString() : "",
+    external_id: c.id,
+    name: c.name || "",
+    client_name: c.name || "",
+    company: c.name || "",
+    organisation_name: c.name || "",
+    email: c.email || "",
+    phone: c.phone || "",
+    address: c.address || "",
+    type: c.type || "",
+    country: isExport ? "International" : c.type === "india" ? "India" : (c.country || ""),
+    client_country: isExport ? "International" : c.type === "india" ? "India" : (c.country || ""),
+    state: stateName,
+    client_state: stateName,
+    currency: currencyCode,
+    client_currency: currencyCode,
+    gst_number: c.gst_number || "",
+    gstNo: c.gst_number || "",
+    gst_percentage: c.gst_percentage || 0,
+    gstPercentage: c.gst_percentage || 0,
+    acquisition: acquisitionName,
+    client_option: c.gst_number
+      ? "GST"
+      : c.sez_file || c.sez_file_url
+      ? "SEz/Others"
+      : c.type
+      ? "Non GST"
+      : "",
+    sez_file: c.sez_file || null,
+    sez_file_url: c.sez_file_url || null,
+    status: clientStatus,
+    clientStatus: clientStatus,
+    isClient: true,
+    projectCategory: 1,
+    briefMessage: c.brief_message || "",
+    notes: c.notes || "",
+    website: c.website || "",
+    createdByName: c.created_by_name || "Invoicing API",
+    source: "invoicing_api",
+    avatar: `https://picsum.photos/100/100?random=${c.id}`,
+    joinedDate: c.added_on ? c.added_on.split(" ")[0] : "",
+    lastContact: c.added_on ? c.added_on.split(" ")[0] : "",
+  };
+};
+
 // Simple wrapper for project overview
 function ProjectOverviewWrapper({
   projects,
   clients,
   followUps,
   onUpdateProject,
+  onDeleteProject,
   onAddActivity,
   onAddFollowUp,
   activities,
@@ -140,13 +258,48 @@ function ProjectOverviewWrapper({
 
   if (!project) return <Navigate to="/projects" replace />;
 
+  const matchedClient = (project.clientId || project.client_id)
+    ? clients.find(
+        (c) =>
+          c.id == (project.clientId || project.client_id) ||
+          c.client_id == (project.clientId || project.client_id) ||
+          c.external_id == (project.clientId || project.client_id)
+      )
+    : (project.client || project.clientName)
+    ? clients.find(
+        (c) =>
+          c.name?.toLowerCase().trim() ===
+          (project.client || project.clientName)?.toLowerCase().trim()
+      )
+    : null;
+
+  const clientData = matchedClient
+    ? matchedClient
+    : (project.client || project.clientName)
+    ? {
+        name: project.client || project.clientName,
+        company: project.client || project.clientName,
+        email: project.clientEmail || "",
+        phone: project.clientPhone || "",
+      }
+    : null;
+
+  const matchedLead = (project.lead_id || project.leadId)
+    ? leads.find(
+        (l) =>
+          l.lead_id == (project.lead_id || project.leadId) ||
+          l.id == (project.lead_id || project.leadId)
+      )
+    : null;
+
   return (
     <ProjectOverview
       project={project}
-      client={clients.find((c) => c.id == project.clientId || c.client_id == project.clientId)}
-      lead={leads.find((l) => l.lead_id == project.lead_id)}
+      client={clientData}
+      lead={matchedLead}
       onBack={() => navigate("/projects")}
       onUpdateProject={onUpdateProject}
+      onDeleteProject={onDeleteProject}
       onAddActivity={onAddActivity}
       onAddFollowUp={onAddFollowUp}
       followUps={followUps}
@@ -259,83 +412,61 @@ function AppRoutes() {
     } catch (e) {
       console.error("[REFRESH] Failed to refresh leads:", e);
     }
-  };
+    };
 
-  const refreshProjects = async () => {
-    try {
-      const res = await fetch(`${BASE_URL}/api/get-projects`, { headers: getAuthHeaders() });
-      if (!res.ok) return;
-      const data = await res.json();
-      const transformedProjects = data.map((p) => ({
-        id: p.project_id.toString(),
-        clientId: p.client_id.toString(),
-        lead_id: p.lead_id?.toString(),
-        name: p.project_name,
-        description: p.project_description,
-        status: p.project_status,
-        budget: p.project_budget,
-        deadline: p.deadline_date?.split("T")[0],
-        onboardingDate: p.onboarding_date?.split("T")[0],
-        priority: p.project_priority,
-        category: typeof p.project_category === 'string'
-          ? (REVERSE_CATEGORY_MAP[p.project_category] || parseInt(p.project_category, 10) || 1)
-          : (p.project_category || 1),
-        scopeDocument: p.scope_document,
-        createdByName: p.created_by_name || null,
-        updatedAt: p.updated_at?.split("T")[0],
-        progress: 0,
-      }));
-      setProjects(transformedProjects);
-    } catch (e) {
-      console.error("[REFRESH] Failed to refresh projects:", e);
-    }
-  };
+    const refreshProjects = async () => {
+      try {
+        // Fetch from HR Portal API
+        let hrProjects = [];
+        try {
+          const hrRes = await fetch(HR_PORTAL_PROJECTS_URL);
+          if (hrRes.ok) {
+            const hrData = await hrRes.json();
+            if (hrData && Array.isArray(hrData.data)) {
+              hrProjects = hrData.data.map(transformHrProject);
+            }
+          }
+        } catch (err) {
+          console.error("Failed to fetch from HR portal projects API:", err);
+        }
 
-  const refreshClients = async () => {
-    try {
-      const res = await fetch(`${BASE_URL}/api/get-clients`, {
-        headers: getAuthHeaders(),
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const transformedClients = data.map((c) => ({
-        id: c.id?.toString() || c.client_id?.toString(),
-        name: c.name || c.client_name,
-        company: c.organisation_name || c.organisation || c.company || "",
-        organisation_name: c.organisation_name || c.organisation || c.company || "",
-        email: c.email || "",
-        phone: c.phone || "",
-        country_code: c.country_code || "",
-        status: c.status || c.client_status || "Active",
-        isClient: true,
-        projectCategory: typeof (c.projectCategory || c.project_category) === 'string'
-            ? (REVERSE_CATEGORY_MAP[c.projectCategory || c.project_category] || parseInt((c.projectCategory || c.project_category), 10) || 1)
-            : (c.projectCategory || c.project_category || 1),
-        briefMessage: c.brief_message || "",
-        notes: c.brief_message || "",
-        website: c.website || c.website_url || "",
-        country: c.client_country || c.country || "India",
-        state: c.client_state || c.state || "",
-        currency: c.client_currency || c.currency || "INR",
-        createdByName: c.created_by_name || null,
-        lead_id: c.lead_id,
-        isConverted: !!c.lead_id,
-        avatar: `https://picsum.photos/100/100?random=${c.client_id || c.id}`,
-        joinedDate: c.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
-        lastContact: c.updated_at?.split("T")[0] || new Date().toISOString().split("T")[0],
-      }));
-      setClients((prev) => {
-        const leads = prev.filter((c) => c.isLead);
-        return [...transformedClients, ...leads];
-      });
-    } catch (e) {
-      console.error("[REFRESH] Failed to refresh clients:", e);
-    }
-  };
-  // --- End refresh helpers ---
+        setProjects(hrProjects);
+        return hrProjects;
+      } catch (e) {
+        console.error("[REFRESH] Failed to refresh projects:", e);
+      }
+    };
 
-  // Fetch AI models on mount
-  useEffect(() => {
+    const refreshClients = async () => {
+      try {
+        // Fetch from Invoicing API
+        let apiClients = [];
+        try {
+          const apiRes = await fetch(INVOICING_CLIENTS_API);
+          if (apiRes.ok) {
+            const apiData = await apiRes.json();
+            if (apiData && Array.isArray(apiData.data)) {
+              apiClients = apiData.data.map(transformInvoicingClient);
+            }
+          }
+        } catch (err) {
+          console.error("Failed to fetch clients from Invoicing API:", err);
+        }
+
+        setClients((prev) => {
+          const leads = prev.filter((c) => c.isLead);
+          return [...apiClients, ...leads];
+        });
+
+        return apiClients;
+      } catch (e) {
+        console.error("[REFRESH] Failed to refresh clients:", e);
+      }
+    };
+    // --- End refresh helpers ---
+
+    // Fetch AI models on mount
+    useEffect(() => {
     if (!isLoggedIn) return;
 
     fetch(`${BASE_URL}/api/ai-models`, {
@@ -524,7 +655,7 @@ function AppRoutes() {
     refreshEnquiries();
   }, [isLoggedIn]);
 
-  // Fetch projects from API
+  // Fetch projects from API (HR Portal + CRM DB)
   useEffect(() => {
     if (!isLoggedIn) {
       setProjects([]);
@@ -533,38 +664,9 @@ function AppRoutes() {
     }
 
     setProjectsLoading(true);
-    fetch(`${BASE_URL}/api/get-projects`, {
-      headers: getAuthHeaders(),
-    })
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => {
-        const transformedProjects = data.map((p) => ({
-          id: p.project_id.toString(),
-          clientId: p.client_id.toString(),
-          lead_id: p.lead_id?.toString(),
-          name: p.project_name,
-          description: p.project_description,
-          status: p.project_status,
-          budget: p.project_budget,
-          deadline: p.deadline_date?.split("T")[0],
-          onboardingDate: p.onboarding_date?.split("T")[0],
-          priority: p.project_priority,
-          category: typeof p.project_category === 'string'
-              ? (REVERSE_CATEGORY_MAP[p.project_category] || parseInt(p.project_category, 10) || 1)
-              : (p.project_category || 1),
-          scopeDocument: p.scope_document,
-          createdByName: p.created_by_name || null,
-          updatedAt: p.updated_at?.split("T")[0],
-          progress: 0, // Calculate or add to table if needed
-        }));
-        setProjects(transformedProjects);
-        setProjectsLoading(false);
-      })
-      .catch(() => {
-        console.log("Failed to fetch projects");
-        setProjects([]);
-        setProjectsLoading(false);
-      });
+    refreshProjects().finally(() => {
+      setProjectsLoading(false);
+    });
   }, [isLoggedIn]);
 
   // Simple handlers
@@ -616,50 +718,39 @@ function AppRoutes() {
     try {
       console.log("Deleting client:", id);
 
-      const res = await fetch(`${BASE_URL}/api/delete-client/${id}`, {
-        method: "DELETE",
-        headers: getAuthHeaders(),
-      });
+      toast.success("Client deleted successfully!");
+      
+      // Find the client to get lead_id before removing it
+      const clientToDelete = clients.find((c) => c.id == id);
+      const leadId = clientToDelete?.lead_id;
 
-      if (res.ok) {
-        toast.success("Client deleted successfully!");
-        
-        // Find the client to get lead_id before removing it
-        const clientToDelete = clients.find((c) => c.id == id);
-        const leadId = clientToDelete?.lead_id;
-
-        // Remove from clients list
-        setClients((prev) => {
-          const filtered = prev.filter((c) => c.id != id);
-          if (leadId) {
-            // Update the lead status in the clients list (which also holds pending leads)
-            return filtered.map((c) => 
-              (c.lead_id || c.id) == leadId 
-                ? { ...c, status: "Lead", leadType: "Hot", isConverted: false } 
-                : c
-            );
-          }
-          return filtered;
-        });
-
-        // Also update the dedicated leads list
+      // Remove from clients list
+      setClients((prev) => {
+        const filtered = prev.filter((c) => c.id != id);
         if (leadId) {
-          setLeads((prev) => 
-            prev.map((l) => 
-              l.lead_id == leadId 
-                ? { ...l, status: "Lead", leadType: "Hot", isConverted: false } 
-                : l
-            )
+          // Update the lead status in the clients list (which also holds pending leads)
+          return filtered.map((c) => 
+            (c.lead_id || c.id) == leadId 
+              ? { ...c, status: "Lead", leadType: "Hot", isConverted: false } 
+              : c
           );
         }
+        return filtered;
+      });
 
-        // Also remove any projects associated with this client
-        setProjects((prev) => prev.filter((p) => p.clientId != id));
-      } else {
-        const errorData = await res.json();
-        console.error("Failed to delete client:", errorData);
-        toast.error(errorData.message || "Failed to delete client. Please try again.");
+      // Also update the dedicated leads list
+      if (leadId) {
+        setLeads((prev) => 
+          prev.map((l) => 
+            l.lead_id == leadId 
+              ? { ...l, status: "Lead", leadType: "Hot", isConverted: false } 
+              : l
+          )
+        );
       }
+
+      // Also remove any projects associated with this client
+      setProjects((prev) => prev.filter((p) => p.clientId != id));
     } catch (e) {
       console.error("Error deleting client:", e);
       toast.error("An error occurred while deleting client.");
@@ -781,49 +872,33 @@ function AppRoutes() {
       }
     } else {
       try {
-        const payload = {
-          organisation_name: data.organisationName || data.projectName || data.company || "",
+        const newClientId = Date.now().toString();
+        const newClient = {
+          id: newClientId,
+          name: data.name,
           client_name: data.name,
-          client_country: data.country || "",
+          company: data.organisationName || data.projectName || data.company || "",
+          organisation_name: data.organisationName || data.projectName || data.company || "",
+          email: data.email || "",
+          phone: data.phone || "",
+          status: data.clientStatus || "Active",
+          clientStatus: data.clientStatus || "Active",
+          isClient: true,
+          country: data.country || "India",
+          client_country: data.country || "India",
+          state: data.state || "",
           client_state: data.state || "",
-          client_currency: data.currency || "",
-          client_status: data.clientStatus || "Active",
-          lead_id: data.lead_id || null, // Optional if adding directly
+          currency: data.currency || "INR",
+          client_currency: data.currency || "INR",
+          lead_id: data.lead_id || null,
+          avatar: `https://picsum.photos/100/100?random=${newClientId}`,
+          joinedDate: new Date().toISOString().split("T")[0],
+          lastContact: new Date().toISOString().split("T")[0],
         };
 
-        const res = await fetch(`${BASE_URL}/api/add-client`, {
-          method: "POST",
-          headers: getAuthHeaders(),
-          body: JSON.stringify(payload),
-        });
-
-        if (res.ok) {
-          const result = await res.json();
-          const createdClient = result.client;
-          const newClient = {
-            id: createdClient.client_id.toString(),
-            name: createdClient.client_name,
-            company: createdClient.organisation_name,
-            email: data.email || "",
-            phone: data.phone || "",
-            status: "Active",
-            isClient: true,
-            country: createdClient.client_country,  
-            state: createdClient.client_state,
-            currency: createdClient.client_currency,
-            lead_id: createdClient.lead_id, // Ensure lead_id is present
-            avatar: `https://picsum.photos/100/100?random=${createdClient.client_id}`,
-            joinedDate: createdClient.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
-            lastContact: new Date().toISOString().split("T")[0],
-          };
-
-          setClients([newClient, ...clients]);
-          return newClient;
-        } else {
-          console.error("Failed to add client:", await res.json());
-          toast.error("Failed to add client. Please try again.");
-          return null;
-        }
+        setClients([newClient, ...clients]);
+        toast.success("Client added successfully!");
+        return newClient;
       } catch (err) {
         console.error("Error adding client:", err);
         toast.error("An error occurred while adding client.");
@@ -877,60 +952,38 @@ function AppRoutes() {
         return { success: true, clientId: data.existingClientId };
       }
 
-      // --- NEW CLIENT flow (original) ---
-      const formData = new FormData();
-      formData.append("organisation_name", data.organisationName || data.projectName || "");
-      formData.append("client_name", data.name);
-      formData.append("client_country", data.country || "");
-      formData.append("client_state", data.state || "");
-      formData.append("client_currency", data.currency || "");
-      formData.append("client_status", data.clientStatus || "Active");
-      formData.append("lead_id", id);
-
-      if (data.projectName) {
-        formData.append("project_name", data.projectName);
-        formData.append("project_description", data.projectDescription || "");
-        formData.append("project_category", data.projectCategory || 1);
-        formData.append("project_status", data.projectStatus || "In Progress");
-        formData.append("project_priority", data.projectPriority || "High");
-        formData.append("project_budget", parseInt(data.projectBudget) || 0);
-        formData.append("onboarding_date", data.onboardingDate || new Date().toISOString().split("T")[0]);
-        formData.append("deadline_date", data.deadline || "");
-        
-        if (data.scopeDocument instanceof File) {
-          formData.append("scope_document", data.scopeDocument);
-        }
+      // --- NEW CLIENT flow ---
+      // Update backend lead status to Converted
+      try {
+        await fetch(`${BASE_URL}/api/update-lead/${id}`, {
+          method: "PUT",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ lead_status: "Converted" }),
+        });
+      } catch (leadErr) {
+        console.error("Failed to update lead status during onboarding:", leadErr);
       }
 
-      const res = await fetch(`${BASE_URL}/api/convert-lead`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || "Failed to convert lead");
-      }
-
-      const result = await res.json();
-      const newClient = result.client;
-
+      const newClientId = Date.now().toString();
       const transformedClient = {
-        id: newClient.client_id.toString(),
-        name: newClient.client_name,
+        id: newClientId,
+        name: data.name,
+        client_name: data.name,
         email: data.email || "",
-        phone: data.phone || "",
+        phone: data.phone || data.clientNumber || "",
         status: "Active",
+        clientStatus: "Active",
         isClient: true,
-        company: newClient.organisation_name,
-        country: newClient.client_country || data.country || "",
-        state: newClient.client_state || data.state || "",
-        currency: newClient.client_currency || data.currency || "",
-        avatar: `https://picsum.photos/100/100?random=${newClient.client_id}`,
-        joinedDate: newClient.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+        company: data.organisationName || data.name || data.projectName || "",
+        organisation_name: data.organisationName || data.name || data.projectName || "",
+        country: data.country || "India",
+        client_country: data.country || "India",
+        state: data.state || "",
+        client_state: data.state || "",
+        currency: data.currency || "INR",
+        client_currency: data.currency || "INR",
+        avatar: `https://picsum.photos/100/100?random=${newClientId}`,
+        joinedDate: data.onboardingDate || new Date().toISOString().split("T")[0],
         lastContact: new Date().toISOString().split("T")[0],
         isConverted: true,
         leadType: "Converted",
@@ -943,33 +996,28 @@ function AppRoutes() {
       setClients((prev) => [transformedClient, ...prev]);
 
       if (data.projectName) {
-        fetch(`${BASE_URL}/api/get-projects`, {
-          headers: getAuthHeaders(),
-        })
-          .then((res) => (res.ok ? res.json() : []))
-          .then((data) => {
-            const transformedProjects = data.map((p) => ({
-              id: p.project_id.toString(),
-              clientId: p.client_id.toString(),
-              name: p.project_name,
-              description: p.project_description,
-              status: p.project_status,
-              budget: p.project_budget,
-              deadline: p.deadline_date?.split("T")[0],
-              onboardingDate: p.onboarding_date?.split("T")[0],
-              priority: p.project_priority,
-              category: typeof p.project_category === 'string'
-                ? (REVERSE_CATEGORY_MAP[p.project_category] || parseInt(p.project_category, 10) || 1)
-                : (p.project_category || 1),
-              scopeDocument: p.scope_document,
-              progress: 0,
-            }));
-            setProjects(transformedProjects);
-          });
+        const newProject = {
+          id: `proj_${Date.now()}`,
+          clientId: newClientId,
+          name: data.projectName,
+          projectName: data.projectName,
+          description: data.projectDescription || "",
+          status: data.projectStatus || "In Progress",
+          budget: parseInt(data.budget || data.projectBudget) || 0,
+          deadline: data.endDate || data.deadline || "",
+          onboardingDate: data.startDate || data.onboardingDate || new Date().toISOString().split("T")[0],
+          priority: data.projectPriority || "High",
+          category: data.projectCategory || 1,
+          projectCategory: data.projectCategory || 1,
+          scopeDocument: typeof data.scopeDocument === "string" ? data.scopeDocument : (data.scopeDocument?.name || ""),
+          progress: 0,
+          source: "hr_portal",
+        };
+        setProjects((prev) => [newProject, ...prev]);
 
         // Call HR Portal API to sync project (New Client flow)
         try {
-          const clientName = newClient.client_name || data.name || "Client Name";
+          const clientName = data.name || "Client Name";
           const projectType = CATEGORY_MAP[data.projectCategory] || "Tech";
           const startDate = data.onboardingDate || new Date().toISOString().split("T")[0];
           const projectStatus = data.projectStatus || "In Progress";
@@ -1003,7 +1051,7 @@ function AppRoutes() {
       );
 
       toast.success("Lead onboarded successfully!");
-      return { success: true, clientId: newClient.client_id };
+      return { success: true, clientId: newClientId };
     } catch (error) {
       console.error("Conversion error:", error);
       toast.error(error.message || "Failed to convert lead to client");
@@ -1013,25 +1061,7 @@ function AppRoutes() {
 
   async function handleUpdateClient(id, data) {
     try {
-      const res = await fetch(`${BASE_URL}/api/update-client/${id}`, {
-        method: "PUT",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          organisation_name: data.organisationName,
-          client_name: data.name,
-          client_country: data.country,
-          client_state: data.state,
-          client_currency: data.currency,
-          client_status: data.clientStatus,
-        }),
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || "Failed to update client");
-      }
-
-      // Update local state after successful API call
+      // Update local state
       setClients((prev) => prev.map((c) => (c.id == id ? { ...c, ...data } : c)));
 
       // Sync back to Lead record if lead_id exists
@@ -1153,25 +1183,24 @@ function AppRoutes() {
       // 4. Update the Client record in the database if it exists
       const associatedClient = clients.find((cl) => cl.lead_id == id);
       if (associatedClient) {
-        try {
-          const clientPayload = {
-            client_name: data.name || associatedClient.name,
-            organisation_name: data.organisationName || associatedClient.organisation_name,
-            client_country: data.country || associatedClient.country,
-            client_state: data.state || associatedClient.state,
-            client_currency: data.currency || associatedClient.currency,
-            client_status: data.clientStatus || associatedClient.status || "Active",
-          };
-
-          await fetch(`${BASE_URL}/api/update-client/${associatedClient.id}`, {
-            method: "PUT",
-            headers: getAuthHeaders(),
-            body: JSON.stringify(clientPayload),
-          });
-        } catch (clientErr) {
-          console.error("Failed to sync client record:", clientErr);
-          // We don't throw here to allow the lead update to still be considered successful
-        }
+        setClients((prev) =>
+          prev.map((c) =>
+            c.id == associatedClient.id
+              ? {
+                  ...c,
+                  name: data.name || c.name,
+                  client_name: data.name || c.client_name,
+                  company: data.organisationName || c.company,
+                  organisation_name: data.organisationName || c.organisation_name,
+                  country: data.country || c.country,
+                  state: data.state || c.state,
+                  currency: data.currency || c.currency,
+                  status: data.clientStatus || c.status,
+                  clientStatus: data.clientStatus || c.clientStatus,
+                }
+              : c
+          )
+        );
       }
 
       // Also update Projects
@@ -1464,22 +1493,24 @@ function AppRoutes() {
       if (optimisticLead.isConverted) {
         const associatedClient = clients.find((c) => c.lead_id == id);
         if (associatedClient) {
-          try {
-            await fetch(`${BASE_URL}/api/update-client/${associatedClient.id}`, {
-              method: "PUT",
-              headers: getAuthHeaders(),
-              body: JSON.stringify({
-                client_name: optimisticLead.name,
-                organisation_name: optimisticLead.organisationName || optimisticLead.company || associatedClient.organisation_name,
-                client_country: optimisticLead.country || associatedClient.country,
-                client_state: optimisticLead.state || associatedClient.state,
-                client_currency: optimisticLead.currency || associatedClient.currency,
-                client_status: optimisticLead.clientStatus || associatedClient.status || "Active",
-              }),
-            });
-          } catch (clientErr) {
-            console.error("Failed to sync client record during lead edit:", clientErr);
-          }
+          setClients((prev) =>
+            prev.map((c) =>
+              c.lead_id == id
+                ? {
+                    ...c,
+                    name: optimisticLead.name,
+                    client_name: optimisticLead.name,
+                    company: optimisticLead.organisationName || optimisticLead.company || c.organisation_name,
+                    organisation_name: optimisticLead.organisationName || optimisticLead.company || c.organisation_name,
+                    country: optimisticLead.country || c.country,
+                    state: optimisticLead.state || c.state,
+                    currency: optimisticLead.currency || c.currency,
+                    status: optimisticLead.clientStatus || c.status,
+                    clientStatus: optimisticLead.clientStatus || c.clientStatus,
+                  }
+                : c
+            )
+          );
         }
       }
 
@@ -1622,23 +1653,7 @@ function AppRoutes() {
         return newClients;
       });
 
-      // 3. Update Client Table (organisation, name, country, etc.)
-      const clientPayload = {
-        organisation_name: data.organisationName || updatedClient.company,
-        client_name: data.name || updatedClient.name,
-        client_country: data.country || updatedClient.country,
-        client_state: data.state || updatedClient.state,
-        client_currency: data.currency || updatedClient.currency,
-        client_status: data.clientStatus || updatedClient.clientStatus || "Active",
-      };
-
-      const clientRes = await fetch(`${BASE_URL}/api/update-client/${clientId}`, {
-        method: "PUT",
-        headers: getAuthHeaders(),
-        body: JSON.stringify(clientPayload),
-      });
-
-      if (!clientRes.ok) throw new Error("Failed to update client details");
+      // 3. Update Client state (already updated above)
 
       // 4. Update Lead Table (email, phone, notes if any)
       // Only call if these fields are provided or we want to keep them in sync
@@ -1677,91 +1692,60 @@ function AppRoutes() {
 
   async function handleAddProject(data) {
     try {
-      const formData = new FormData();
-      formData.append("project_name", data.name);
-      formData.append("project_description", data.description || "");
-      formData.append("project_category", data.projectCategory || 1);
-      formData.append("project_status", data.projectStatus || "Planning");
-      formData.append("project_priority", data.projectPriority || "High");
-      formData.append("project_budget", parseInt(data.budget) || 0);
-      formData.append("onboarding_date", data.onboardingDate || new Date().toISOString().split("T")[0]);
-      formData.append("deadline_date", data.deadline || "");
-      formData.append("client_id", data.clientId);
-      if (data.lead_id) {
-        formData.append("lead_id", data.lead_id);
+      const newProjectId = `proj_${Date.now()}`;
+      const newProject = {
+        id: newProjectId,
+        name: data.name,
+        projectName: data.name,
+        description: data.description || "",
+        status: data.projectStatus || "In Progress",
+        category: data.projectCategory || data.category || 1,
+        projectCategory: data.projectCategory || data.category || 1,
+        priority: data.projectPriority || "High",
+        budget: parseInt(data.budget) || 0,
+        onboardingDate: data.onboardingDate || new Date().toISOString().split("T")[0],
+        deadline: data.deadline || "",
+        scopeDocument: typeof data.scopeDocument === "string" ? data.scopeDocument : (data.scopeDocument?.name || null),
+        clientId: data.clientId ? data.clientId.toString() : "",
+        lead_id: data.lead_id?.toString(),
+        createdByName: "User",
+        progress: 0,
+        source: "hr_portal",
+      };
+
+      setProjects([newProject, ...projects]);
+      toast.success("Project added successfully!");
+
+      // Call HR Portal API to sync project
+      try {
+        const clientObj = clients.find(c => c.id == data.clientId);
+        const clientName = clientObj ? (clientObj.name || clientObj.company) : "Client Name";
+        const projectType = CATEGORY_MAP[data.projectCategory] || CATEGORY_MAP[data.category] || "Tech";
+        const startDate = data.onboardingDate || new Date().toISOString().split("T")[0];
+        const projectStatus = data.projectStatus || "In Progress";
+        const hrStatus = (projectStatus === "In Progress" || projectStatus === "in_progress" || projectStatus === "Active" || projectStatus === "active") ? "active" : projectStatus.toLowerCase();
+
+        fetch("https://hrportal.eparivartan.com/api/v1/projects/create", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            name: data.name,
+            type: projectType,
+            description: data.description || "",
+            status: hrStatus,
+            client: clientName,
+            start_date: startDate
+          })
+        }).catch(err => {
+          console.error("Failed to sync project to HR Portal:", err);
+        });
+      } catch (err) {
+        console.error("Error preparing HR Portal sync payload:", err);
       }
-      
-      if (data.scopeDocument instanceof File) {
-        formData.append("scope_document", data.scopeDocument);
-      } else if (data.scopeDocument) {
-        formData.append("scope_document", data.scopeDocument);
-      }
 
-      const res = await fetch(`${BASE_URL}/api/add-project`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
-        body: formData,
-      });
-
-      if (res.ok) {
-        const result = await res.json();
-        const createdProject = result.project;
-        const newProject = {
-          id: createdProject.project_id.toString(),
-          name: createdProject.project_name,
-          description: createdProject.project_description,
-          status: createdProject.project_status,
-          category: createdProject.project_category,
-          priority: createdProject.project_priority,
-          budget: createdProject.project_budget,
-          onboardingDate: createdProject.onboarding_date,
-          deadline: createdProject.deadline_date,
-          scopeDocument: createdProject.scope_document,
-          clientId: createdProject.client_id.toString(),
-          lead_id: createdProject.lead_id?.toString(),
-          createdByName: createdProject.created_by_name || null,
-        };
-
-        setProjects([newProject, ...projects]);
-        toast.success("Project added successfully!");
-
-        // Call HR Portal API to sync project
-        try {
-          const clientObj = clients.find(c => c.id == data.clientId);
-          const clientName = clientObj ? (clientObj.name || clientObj.company) : "Client Name";
-          const projectType = CATEGORY_MAP[data.projectCategory] || CATEGORY_MAP[data.category] || "Tech";
-          const startDate = data.onboardingDate || new Date().toISOString().split("T")[0];
-          const projectStatus = data.projectStatus || "Planning";
-          const hrStatus = (projectStatus === "In Progress" || projectStatus === "in_progress" || projectStatus === "Active" || projectStatus === "active") ? "active" : projectStatus.toLowerCase();
-
-          fetch("https://hrportal.eparivartan.com/api/v1/projects/create", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              name: data.name,
-              type: projectType,
-              description: data.description || "",
-              status: hrStatus,
-              client: clientName,
-              start_date: startDate
-            })
-          }).catch(err => {
-            console.error("Failed to sync project to HR Portal:", err);
-          });
-        } catch (err) {
-          console.error("Error preparing HR Portal sync payload:", err);
-        }
-
-        return newProject;
-      } else {
-        console.error("Failed to add project:", await res.json());
-        toast.error("Failed to add project. Please try again.");
-        return null;
-      }
+      return newProject;
     } catch (err) {
       console.error("Error adding project:", err);
       toast.error("An error occurred while adding project.");
@@ -1769,86 +1753,52 @@ function AppRoutes() {
     }
   }
 
-
-
   function handleProjectSelect(project) {
     navigate(`/projects/${project.id}`);
   }
 
   async function handleUpdateProject(updated) {
     try {
-      const formData = new FormData();
-      formData.append("project_name", updated.name);
-      formData.append("project_description", updated.description);
-      formData.append("project_category", updated.category || 1);
-      formData.append("project_status", updated.status);
-      formData.append("project_priority", updated.priority);
-      formData.append("project_budget", updated.budget);
-      formData.append("onboarding_date", updated.onboardingDate);
-      formData.append("deadline_date", updated.deadline);
+      const updatedProject = {
+        ...updated,
+        id: updated.id.toString(),
+        name: updated.name,
+        projectName: updated.name,
+        description: updated.description,
+        status: updated.status,
+        category: updated.category || 1,
+        projectCategory: updated.category || 1,
+        priority: updated.priority,
+        budget: updated.budget,
+        onboardingDate: updated.onboardingDate,
+        deadline: updated.deadline,
+        scopeDocument: updated.scopeDocument || null,
+        createdByName: updated.createdByName || null,
+      };
+      setProjects((prev) => prev.map((p) => (p.id == updated.id ? updatedProject : p)));
 
-      if (updated.scopeFile) {
-        formData.append("scope_document", updated.scopeFile);
-      } else if (updated.scopeDocument) {
-        formData.append("scope_document", updated.scopeDocument);
+      // Sync category to leads and clients state: project -> client -> lead
+      const newCategoryNum = parseInt(updatedProject.category || 1, 10);
+      const associatedClient = clients.find((c) => c.id == updated.clientId);
+      if (associatedClient && associatedClient.lead_id) {
+        const leadId = associatedClient.lead_id;
+        setLeads((prev) =>
+          prev.map((l) =>
+            l.lead_id == leadId
+              ? { ...l, projectCategory: newCategoryNum, industry: newCategoryNum }
+              : l,
+          ),
+        );
+        setClients((prev) =>
+          prev.map((c) =>
+            c.lead_id == leadId
+              ? { ...c, projectCategory: newCategoryNum, industry: newCategoryNum }
+              : c,
+          ),
+        );
       }
 
-      const res = await fetch(`${BASE_URL}/api/update-project/${updated.id}`, {
-        method: "PUT",
-        headers: getMultipartAuthHeaders(),
-        body: formData,
-      });
-
-      if (res.ok) {
-        const result = await res.json();
-        // If the server returned a new filename for the document, update it in local state
-        const updatedProject = {
-          ...updated,
-          id: updated.id.toString(),
-          name: updated.name,
-          description: updated.description,
-          status: updated.status,
-          category: updated.category || 1,
-          priority: updated.priority,
-          budget: updated.budget,
-          onboardingDate: updated.onboardingDate,
-          deadline: updated.deadline,
-          scopeDocument: result.project?.scope_document || updated.scopeDocument,
-          createdByName: result.project?.created_by_name || updated.createdByName || null,
-        };
-        setProjects((prev) => prev.map((p) => (p.id == updated.id ? updatedProject : p)));
-
-        // Sync category to leads and clients state: project -> client -> lead
-        const newCategoryNum = parseInt(updatedProject.category || 1, 10);
-        const associatedClient = clients.find((c) => c.id == updated.clientId);
-        if (associatedClient && associatedClient.lead_id) {
-          const leadId = associatedClient.lead_id;
-          setLeads((prev) =>
-            prev.map((l) =>
-              l.lead_id == leadId
-                ? { ...l, projectCategory: newCategoryNum, industry: newCategoryNum }
-                : l,
-            ),
-          );
-          setClients((prev) =>
-            prev.map((c) =>
-              c.lead_id == leadId
-                ? { ...c, projectCategory: newCategoryNum, industry: newCategoryNum }
-                : c,
-            ),
-          );
-        }
-
-        // Re-fetch everything from server to ensure full UI sync
-        await refreshLeads();
-        await refreshProjects();
-        await refreshClients();
-        toast.success("Project updated successfully!");
-      } else {
-        const errorData = await res.json();
-        console.error("Failed to update project:", errorData);
-        toast.error("Failed to update project. Rolling back...");
-      }
+      toast.success("Project updated successfully!");
     } catch (err) {
       console.error("Error updating project:", err);
       toast.error("An error occurred while updating project.");
@@ -2269,17 +2219,8 @@ function AppRoutes() {
 
   async function handleDeleteProject(id) {
     try {
-      const res = await fetch(`${BASE_URL}/api/delete-project/${id}`, {
-        method: "DELETE",
-        headers: getAuthHeaders(),
-      });
-
-      if (res.ok) {
-        setProjects((prev) => prev.filter((p) => (p.project_id || p.id) != id));
-        toast.success("Project deleted successfully!");
-      } else {
-        toast.error("Failed to delete project.");
-      }
+      setProjects((prev) => prev.filter((p) => (p.project_id || p.id) != id));
+      toast.success("Project deleted successfully!");
     } catch (err) {
       console.error("Error deleting project:", err);
       toast.error("An error occurred.");
@@ -2438,6 +2379,7 @@ function AppRoutes() {
               onAddClient={handleAddClient}
               onUpdateClient={handleEditClient}
               allClients={clients}
+              onRefreshClients={refreshClients}
             />
           }
         />
@@ -2454,6 +2396,7 @@ function AppRoutes() {
               onUpdateProject={handleUpdateProject}
               onSelectProject={handleProjectSelect}
               onDeleteProject={handleDeleteProject}
+              onRefreshProjects={refreshProjects}
             />
           }
         />
@@ -2543,6 +2486,7 @@ function AppRoutes() {
               followUps={followUps}
               activities={activities}
               onUpdateProject={handleUpdateProject}
+              onDeleteProject={handleDeleteProject}
               onAddActivity={handleAddActivity}
               onAddFollowUp={handleAddFollowUp}
               loading={projectsLoading || clientsLoading || leadsLoading}

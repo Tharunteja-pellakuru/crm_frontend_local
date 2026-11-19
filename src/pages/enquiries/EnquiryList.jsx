@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { toast } from "react-hot-toast";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "../../hooks/useScrollLock";
@@ -159,7 +159,7 @@ const EnquiryList = ({
   const filterPopupRef = useRef(null);
   const [filterPopupStyle, setFilterPopupStyle] = useState({});
 
-  useEffect(() => {
+  const updateFilterPopupPosition = useCallback(() => {
     if (isFilterPopupOpen && filterButtonRef.current) {
       const rect = filterButtonRef.current.getBoundingClientRect();
       const windowWidth = window.innerWidth;
@@ -209,7 +209,16 @@ const EnquiryList = ({
 
       setFilterPopupStyle(style);
     }
-  }, [isFilterPopupOpen, aiAnalysisEnabled, activeTab]); // Recalculate if content expands (AI enabled) or tab changes
+  }, [isFilterPopupOpen]);
+
+  useEffect(() => {
+    if (!isFilterPopupOpen) return;
+    updateFilterPopupPosition();
+    window.addEventListener("resize", updateFilterPopupPosition);
+    return () => {
+      window.removeEventListener("resize", updateFilterPopupPosition);
+    };
+  }, [isFilterPopupOpen, updateFilterPopupPosition, aiAnalysisEnabled, activeTab]);
 
   const [isMobileView, setIsMobileView] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 1024 : false
@@ -222,30 +231,6 @@ const EnquiryList = ({
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
-
-  useEffect(() => {
-    const handleScrollResize = (e) => {
-      if (isFilterPopupOpen) {
-        // In mobile view, the filter is a centered modal - never close it on scroll or resize
-        if (window.innerWidth < 1024) {
-          return;
-        }
-        // If the scroll is happening inside the filter popup, don't close it
-        if (e.type === "scroll" && filterPopupRef.current && filterPopupRef.current.contains(e.target)) {
-          return;
-        }
-        setIsFilterPopupOpen(false);
-      }
-    };
-    if (isFilterPopupOpen) {
-      window.addEventListener("scroll", handleScrollResize, true);
-      window.addEventListener("resize", handleScrollResize);
-    }
-    return () => {
-      window.removeEventListener("scroll", handleScrollResize, true);
-      window.removeEventListener("resize", handleScrollResize);
-    };
-  }, [isFilterPopupOpen]);
 
   const [promoteFormData, setPromoteFormData] = useState({
     name: "",
@@ -301,7 +286,7 @@ const EnquiryList = ({
     showDeleteAllModal ||
     showEditForm ||
     showDetailsModal ||
-    (isFilterPopupOpen && isMobileView)
+    isFilterPopupOpen
   );
 
   // Auto-select default model for AI Analysis
