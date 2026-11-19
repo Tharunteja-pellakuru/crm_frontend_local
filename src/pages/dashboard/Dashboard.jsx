@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { Area, Line, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart } from "recharts";
-import { Users, UserPlus, Clock, CheckCircle2, ChevronRight, ChevronDown, AlertCircle, Filter, Calendar, TrendingUp, X, Bell, Info, Inbox, Activity, Mail, ArrowUpRight, ArrowRight, Lightbulb, BarChart2, LayoutGrid, FileText, BarChart3, Grip, Globe } from "lucide-react";
+import { Users, UserPlus, Clock, CheckCircle2, ChevronRight, ChevronDown, AlertCircle, Filter, Calendar, TrendingUp, X, Bell, Info, Inbox, Activity, Mail, ArrowUpRight, ArrowRight, Lightbulb, BarChart2, LayoutGrid, FileText, BarChart3, Grip, Globe, Briefcase } from "lucide-react";
 import { BASE_URL } from "../../constants/config";
 import { addToGoogleCalendar } from "../../utils/calendar";
 import { toast } from "react-hot-toast";
@@ -602,22 +602,22 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
         <div className="flex flex-col lg:flex-row justify-between items-center gap-6 lg:gap-4 animate-fade-in relative z-50 shrink-0 w-full" style={{ animationDelay: '100ms' }}>
           <div className="max-w-2xl shrink-0 text-center lg:text-left w-full lg:w-auto">
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-primary tracking-tight mb-2">
-              Welcome {currentUser?.full_name?.split(' ')[0] || 'Admin'} <span className="text-2xl animate-waving-hand inline-block origin-[70%_70%]">👋</span>
+              Welcome {currentUser?.full_name?.split(' ')[0] || 'Admin'} 
             </h2>
             <p className="text-sm text-textMuted font-medium leading-relaxed">
                 Let's build something remarkable today.
             </p>
           </div>
 
-          <div className="flex items-center justify-between w-full lg:w-auto gap-4 relative z-20">
+          <div className="flex items-center justify-between sm:justify-end w-full lg:w-auto gap-5 relative z-20">
             {/* Icons Group */}
-            <div className="flex items-center gap-4 order-2 lg:order-1">
+            <div className="flex items-center gap-3 order-1">
               {/* App Switcher */}
               {currentUser?.role === 'Administrator' && (
                 <div className="relative shrink-0 group">
                 <button
                   onClick={() => setShowAppSwitcher(!showAppSwitcher)}
-                  className={`w-[42px] h-[42px] rounded-full border border-slate-200 bg-white flex items-center justify-center transition-all ${showAppSwitcher
+                  className={`w-11 h-11 rounded-full border border-slate-200 bg-white flex items-center justify-center transition-all ${showAppSwitcher
                     ? "text-primary shadow-md"
                     : "text-slate-500 hover:bg-slate-50 shadow-sm"
                     }`}
@@ -633,9 +633,9 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                     className="fixed inset-0 z-[1000] bg-slate-900/10 backdrop-blur-[2px]"
                     onClick={() => setShowAppSwitcher(false)}
                   />
-                  <div className="fixed top-24 left-4 right-4 sm:left-auto md:right-24 w-auto sm:w-[320px] bg-white rounded-2xl shadow-[0_20px_50px_-12px_rgba(24,37,77,0.15)] border border-slate-100/85 overflow-hidden animate-pop z-[1001] p-5">
+                  <div className="fixed top-24 left-4 right-4 sm:left-auto md:right-24 w-auto sm:w-[350px] bg-white rounded-2xl shadow-[0_20px_50px_-12px_rgba(24,37,77,0.15)] border border-slate-100/85 overflow-hidden animate-pop z-[1001] p-5">
                     <h3 className="text-[13px] font-bold text-slate-400 tracking-wider mb-4 px-1">Parivartan Hub</h3>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-3 gap-2.5">
 
                       {/* HR Portal App */}
                       <button 
@@ -659,25 +659,47 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                           form.submit();
                           document.body.removeChild(form);
                         }}
-                        className="flex flex-col items-center justify-center gap-2 p-3 rounded-2xl hover:bg-slate-50 transition-colors group"
+                        className="flex flex-col items-center justify-center gap-2 p-2.5 rounded-2xl hover:bg-slate-50 transition-colors group"
                         title="Shift to HR Portal"
                       >
-                        <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-md border-1 border-gray-300 group-hover:shadow-xl transition-all">
+                        <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-md border border-gray-200 group-hover:shadow-xl transition-all bg-white">
                           <img src={favIcon} alt="HR" className="w-8 h-8 object-contain" />
                         </div>
-                        <span className="text-[11px] font-bold text-[#18254D]">HR Portal </span>
+                        <span className="text-[11px] font-bold text-[#18254D] text-center">HR Portal</span>
+                      </button>
+
+                      {/* Careers Portal App */}
+                      <button 
+                        onClick={() => {
+                          setShowAppSwitcher(false);
+                          try {
+                            navigator.clipboard.writeText("Password@123");
+                            toast.success("Careers portal opening! Password copied to clipboard.", { id: "careers-login" });
+                          } catch {}
+                          window.open("https://careers.eparivartan.com/#/admin", "_blank");
+                        }}
+                        className="flex flex-col items-center justify-center gap-2 p-2.5 rounded-2xl hover:bg-slate-50 transition-colors group"
+                        title="Shift to Careers Portal"
+                      >
+                        <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-md border border-purple-100 group-hover:shadow-xl transition-all bg-purple-50 text-purple-600">
+                          <Briefcase size={22} />
+                        </div>
+                        <span className="text-[11px] font-bold text-[#18254D] text-center">Careers</span>
                       </button>
 
                       {/* Invoice App */}
                       <button 
-                        className="flex flex-col items-center justify-center gap-2 p-3 rounded-2xl opacity-60 cursor-not-allowed group relative"
-                        title="Coming Soon"
+                        onClick={() => {
+                          setShowAppSwitcher(false);
+                          window.open("https://invoice.eparivartan.com", "_blank");
+                        }}
+                        className="flex flex-col items-center justify-center gap-2 p-2.5 rounded-2xl hover:bg-slate-50 transition-colors group relative"
+                        title="Open Invoice Portal"
                       >
-                        <div className="absolute -top-1 -right-1 z-10 w-2.5 h-2.5 rounded-full border-2 border-white" />
-                        <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-md group-hover:shadow-xl transition-all">
-                          <img src={favIcon} alt="HR" className="w-8 h-8 object-contain" />
+                        <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-md border border-sky-100 group-hover:shadow-xl transition-all bg-sky-50 text-sky-600">
+                          <img src={favIcon} alt="Invoice" className="w-8 h-8 object-contain" />
                         </div>
-                        <span className="text-[11px] font-bold text-slate-500">Invoice</span>
+                        <span className="text-[11px] font-bold text-[#18254D] text-center">Invoice</span>
                       </button>
                     </div>
                   </div>
@@ -694,17 +716,16 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
             >
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className={`w-[42px] h-[42px] rounded-full border border-slate-200 bg-white flex items-center justify-center transition-all ${showNotifications
-                  ? "text-primary shadow-md"
-                  : "text-slate-500 hover:bg-slate-50 shadow-sm"
+                className={`w-11 h-11 rounded-full border border-slate-100/90 bg-white flex items-center justify-center transition-all shadow-sm hover:shadow hover:bg-slate-50 relative ${showNotifications
+                  ? "ring-2 ring-[#56B82F]/30"
+                  : ""
                   }`}
+                aria-label="Notifications"
               >
-                <div className="relative">
-                  <Bell size={18} strokeWidth={2.5} />
-                  {totalNotifications > 0 && !showNotifications && (
-                    <span className="bg-[#3B82F6] text-white text-[10px] font-bold rounded-full w-[18px] h-[18px] flex items-center justify-center absolute -top-1.5 -right-1.5 border-[1.5px] border-white">
-                      {totalNotifications}
-                    </span>
+                <div className="relative flex items-center justify-center">
+                  <Bell size={20} className="text-slate-500" strokeWidth={1.9} />
+                  {(totalNotifications > 0 || unreadCount > 0) && !showNotifications && (
+                    <span className="w-2.5 h-2.5 bg-[#EF4444] rounded-full ring-2 ring-white absolute -top-1 -right-1" />
                   )}
                 </div>
               </button>
@@ -823,26 +844,28 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
             </div>
             </div> {/* End Icons Group */}
 
-            {/* Profile */}
-            <div className="order-1 lg:order-2 flex items-center bg-white py-1.5 pl-4 pr-1.5 rounded-full border border-slate-200 shadow-sm min-w-max cursor-pointer hover:bg-slate-50 transition-colors">
-              <div className="text-left flex flex-col justify-center mr-3">
-                <p className="text-sm font-bold text-[#18254D] leading-none mb-1">
-                  {currentUser?.full_name?.split(' ')[0] || 'Anand'}
+            {/* Profile Section (Matches Careers Admin Style) */}
+            <div className="order-2 flex items-center gap-3.5 min-w-max select-none">
+              <div className="text-right flex flex-col justify-center">
+                <p className="text-[17px] sm:text-[18px] font-bold text-[#18254D] leading-tight mb-1 tracking-tight">
+                  {currentUser?.full_name || 'Careers Admin'}
                 </p>
-                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider leading-none">
-                  {currentUser?.role || 'Administrator'}
+                <p className="text-[16px] font-bold sm:text-[11px] text-slate-700  tracking-[0.15em] leading-none">
+                  {currentUser?.role === 'Administrator'
+                    ? 'Super Admin'
+                    : (currentUser?.role ? (currentUser.role.toUpperCase().includes('ROLE') ? currentUser.role.toUpperCase() : `${currentUser.role.toUpperCase()} ROLE`) : 'SUPER ADMIN ROLE')}
                 </p>
               </div>
               {currentUser?.image ? (
                 <img
                   src={getImageUrl(currentUser.image)}
                   alt="Profile"
-                  className="w-[46px] h-[46px] rounded-full object-cover shadow-sm shrink-0"
+                  className="w-12 h-12 rounded-full object-cover shadow-sm ring-2 ring-white shrink-0"
                 />
               ) : (
-                <div className="w-[46px] h-[46px] rounded-full bg-[#18254D] flex items-center justify-center shadow-sm shrink-0">
-                  <span className="text-sm font-bold text-white">
-                    {currentUser?.full_name?.charAt(0).toUpperCase() || "A"}
+                <div className="w-12 h-12 rounded-full bg-[#56B82F] flex items-center justify-center shadow-md ring-2 ring-white shrink-0">
+                  <span className="text-2xl font-bold text-white leading-none">
+                    {currentUser?.full_name?.charAt(0).toUpperCase() || "C"}
                   </span>
                 </div>
               )}

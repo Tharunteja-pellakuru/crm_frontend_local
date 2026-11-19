@@ -467,8 +467,6 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
     } catch { hotToast.error(`Error downloading ${filename}`); } finally { setExportingType(null); }
   };
 
-  const activeTabInfo = TABS.find(t => t.id === activeTab);
-
   // ─────────────────────────────────────────────────────────────────────────────
   return (
     <div className="w-full min-h-screen relative">
@@ -574,24 +572,6 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
           <div className="flex-1 min-w-0">
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
 
-              {/* Content Header */}
-              <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-slate-100 bg-slate-50/30 flex items-center gap-3">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  activeTab === "profile"  ? "bg-blue-50 text-blue-600 border border-blue-100" :
-                  activeTab === "security" ? "bg-emerald-50 text-emerald-600 border border-emerald-100" :
-                  activeTab === "ai"       ? "bg-violet-50 text-violet-600 border border-violet-100" :
-                  activeTab === "team"     ? "bg-amber-50 text-amber-600 border border-amber-100" :
-                  activeTab === "helpbot"  ? "bg-fuchsia-50 text-fuchsia-600 border border-fuchsia-100" :
-                  "bg-slate-50 text-slate-500 border border-slate-100"
-                }`}>
-                  {activeTabInfo && <activeTabInfo.icon size={16} />}
-                </div>
-                <div>
-                  <h3 className="text-[15px] font-bold text-[#18254D]">{activeTabInfo?.label}</h3>
-                  <p className="text-[11px] text-slate-400 font-medium">{activeTabInfo?.desc}</p>
-                </div>
-              </div>
-
               {/* ━━━ PROFILE ━━━ */}
               {activeTab === "profile" && (
                 <div className="space-y-0">
@@ -656,9 +636,9 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
                     </button>
                   </div>
 
-                  {/* Form Grid */}
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 p-5 sm:p-6">
-                    <div className="lg:col-span-2 space-y-4">
+                  {/* Form */}
+                  <div className="p-5 sm:p-6 space-y-4">
+                    <div className="space-y-4">
                       <div className="bg-slate-50/50 p-4 sm:p-5 rounded-2xl border border-slate-100 space-y-4">
                         <h4 className="text-xs font-bold text-[#18254D] uppercase tracking-wider">Personal Details</h4>
                         {/* Full Name */}
@@ -699,42 +679,6 @@ const Settings = ({ aiModels = [], onAddAiModel, onUpdateAiModel, onDeleteAiMode
                           </SubmitButton>
                         </div>
                       )}
-                    </div>
-                    <div className="space-y-3">
-                      <div className="bg-slate-50/50 p-4 rounded-2xl border border-slate-100 space-y-3">
-                        <h4 className="text-xs font-bold text-[#18254D] uppercase tracking-wider">Account Status</h4>
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0">
-                            <div className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-extrabold text-[#18254D]">Active & Verified</p>
-                            <p className="text-[10px] text-slate-400 font-semibold uppercase">Status Indicator</p>
-                          </div>
-                        </div>
-                        <div className="p-3 bg-white rounded-xl border border-slate-100 space-y-1.5">
-                          <div className="flex justify-between text-[11px] font-semibold text-slate-400">
-                            <span>Account Level</span>
-                            <span className="text-[#18254D] font-bold">Administrator</span>
-                          </div>
-                          <div className="h-1 bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full w-full bg-[#18254D] rounded-full" />
-                          </div>
-                        </div>
-                      </div>
-                      <div className="bg-slate-50/50 p-4 rounded-2xl border border-slate-100 space-y-3">
-                        <h4 className="text-xs font-bold text-[#18254D] uppercase tracking-wider">Security Info</h4>
-                        <div className="space-y-2.5">
-                          <div className="flex items-start gap-2 text-[11px] font-semibold text-slate-500">
-                            <Shield size={13} className="text-emerald-500 mt-0.5 shrink-0" />
-                            <span>Sessions secured with JWT encryption.</span>
-                          </div>
-                          <div className="flex items-start gap-2 text-[11px] font-semibold text-slate-500">
-                            <Lock size={13} className="text-indigo-500 mt-0.5 shrink-0" />
-                            <span>Password requirements enforced for all admins.</span>
-                          </div>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 </div>

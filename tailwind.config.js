@@ -7,9 +7,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        serif: ["Inter", "serif"],
-        mono: ["Inter", "monospace"],
+        sans: ["'Plus Jakarta Sans'", "Inter", "system-ui", "sans-serif"],
+        serif: ["'Plus Jakarta Sans'", "Inter", "serif"],
+        mono: ["'Plus Jakarta Sans'", "Inter", "monospace"],
       },
       colors: {
         primary: "#18254D",

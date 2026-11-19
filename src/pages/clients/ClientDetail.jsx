@@ -2207,31 +2207,7 @@ const handleEditFollowUpSubmit = async (e) => {
 
             <form onSubmit={handleOnboardSubmit} className="p-6 space-y-5 overflow-y-auto no-scrollbar">
 
-              {/* Client Type Toggle */}
-              <div className="space-y-2">
-                <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Client Type</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {["New", "Existing"].map((type) => (
-                    <label
-                      key={type}
-                      className={`flex items-center gap-3 p-3.5 bg-white border-2 rounded-xl cursor-pointer transition-all shadow-sm ${onboardingData.clientType === type ? "border-[#18254D]" : "border-slate-200 hover:border-slate-300"}`}
-                      onClick={() => {
-                        setOnboardingData({ ...onboardingData, clientType: type });
-                        if (type === "New") { setSelectedExistingClientId(null); setExistingClientSearch(""); }
-                      }}
-                    >
-                      <div className="relative flex items-center justify-center">
-                        <input type="radio" name="clientType" checked={onboardingData.clientType === type} readOnly className="peer appearance-none w-5 h-5 border-2 border-[#18254D] rounded-full transition-all" />
-                        {onboardingData.clientType === type && <div className="absolute w-2.5 h-2.5 bg-[#18254D] rounded-full" />}
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-[#18254D] leading-none">{type} Client</p>
-                        <p className="text-[10px] text-slate-400 font-semibold mt-0.5">{type === "New" ? "First-time engagement" : "Select from client list"}</p>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              {/* Client Type (Hidden) */}
 
               {/* Existing Client Search */}
               {onboardingData.clientType === "Existing" && (

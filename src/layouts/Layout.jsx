@@ -53,7 +53,7 @@ const Layout = ({
       )}
 
       {/* Sidebar Navigation */}
-      <div className={`fixed inset-y-0 left-0 transform ${isMobileSidebarOpen ? "translate-x-0 animate-slide-left-sidebar" : "-translate-x-full"} min-[1201px]:translate-x-0 transition-transform duration-300 ease-smooth z-[110] min-[1201px]:z-20`}>
+      <div className={`fixed top-3 bottom-3 left-3 z-[110] min-[1201px]:z-[100] transform ${isMobileSidebarOpen ? "translate-x-0 animate-slide-left-sidebar" : "-translate-x-[calc(100%+24px)]"} min-[1201px]:translate-x-0 transition-transform duration-300 ease-smooth flex items-center`}>
         <Sidebar
           activeTab={activeTab}
           setActiveTab={(tab) => {
@@ -64,14 +64,12 @@ const Layout = ({
           enquiryCount={enquiries.filter(e => e.status === "new" || e.status === "read").length}
           followUpCount={followUps.filter(f => f.status === "pending").length}
           clientFollowUpCount={
-            followUps.filter((f) => f.status === "pending" && !!f.projectId).length
+            followUps.filter((f) => f.status === "pending" && !f.projectId).length
           }
           leadFollowUpCount={
-            followUps.filter((f) => f.status === "pending" && !!f.leadId && !f.projectId).length
+            followUps.filter((f) => f.status === "pending" && !f.leadId && !f.projectId).length
           }
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
-          isMobile={isMobileView} // ✅ Pass mobile state to Sidebar
-          isCollapsed={false}
         />
       </div>
 
@@ -136,7 +134,7 @@ const Layout = ({
       </header>
 
       {/* Main Container */}
-      <div className={`flex-1 min-w-0 flex flex-col min-[1201px]:ml-[240px] transition-all duration-300 ease-smooth ${isPageTransitioning ? "opacity-0 translate-y-4" : "opacity-100 translate-y-0"}`}>
+      <div className={`flex-1 min-w-0 flex flex-col min-[1201px]:ml-[88px] transition-all duration-300 ease-smooth ${isPageTransitioning ? "opacity-0 translate-y-4" : "opacity-100 translate-y-0"}`}>
         
         {/* Scalable Content Injection */}
         <main className="flex-1 p-3 min-[1201px]:px-8 min-[1201px]:py-6 min-w-0 overflow-x-hidden mt-24 min-[1201px]:mt-2 flex flex-col">

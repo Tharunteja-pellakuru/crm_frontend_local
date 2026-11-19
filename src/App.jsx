@@ -28,6 +28,7 @@ import EmployeeAnalytics from "./pages/analytics/EmployeeAnalytics";
 import LoginPage from "./pages/auth/LoginPage";
 import HelpBot from "./components/common/HelpBot";
 import NotificationManager from "./components/common/NotificationManager";
+import PortalSelectionModal from "./components/common/PortalSelectionModal";
 import {
   MOCK_CLIENTS,
   MOCK_ENQUIRIES,
@@ -164,6 +165,10 @@ function AppRoutes() {
     const user = localStorage.getItem("user");
     const token = localStorage.getItem("token");
     return !!(user && token);
+  });
+
+  const [showPortalPopup, setShowPortalPopup] = useState(() => {
+    return sessionStorage.getItem("justLoggedIn") === "true";
   });
 
   // Data states
@@ -494,6 +499,7 @@ function AppRoutes() {
         name: e.full_name,
         email: e.email,
         phone: e.phone_number,
+        service_type: e.service_type || "",
         website: e.website_url,
         source: e.source || "",
         message: e.message,
@@ -569,6 +575,16 @@ function AppRoutes() {
       localStorage.setItem("token", data.token);
     }
     setIsLoggedIn(true);
+    
+    // Portal selection page is only for Super Admins (role === 'Administrator')
+    if (data.user?.role === 'Administrator') {
+      sessionStorage.setItem("justLoggedIn", "true");
+      setShowPortalPopup(true);
+    } else {
+      sessionStorage.removeItem("justLoggedIn");
+      setShowPortalPopup(false);
+    }
+    
     navigate("/dashboard");
   }
 
@@ -1981,6 +1997,7 @@ function AppRoutes() {
           full_name: updatedData.name,
           email: updatedData.email,
           phone_number: updatedData.phone,
+          service_type: updatedData.service_type || null,
           website_url: updatedData.website,
           source: updatedData.source,
           message: updatedData.message,
@@ -1994,6 +2011,7 @@ function AppRoutes() {
           name: result.enquiry.full_name,
           email: result.enquiry.email,
           phone: result.enquiry.phone_number,
+          service_type: result.enquiry.service_type || "",
           website: result.enquiry.website_url,
           source: result.enquiry.source || "",
           message: result.enquiry.message,
@@ -2129,6 +2147,7 @@ function AppRoutes() {
           full_name: data.name,
           email: data.email,
           phone_number: data.phone,
+          service_type: data.service_type || null,
           website_url: data.website,
           source: data.source,
           message: data.message,
@@ -2143,6 +2162,7 @@ function AppRoutes() {
           name: result.enquiry.full_name,
           email: result.enquiry.email,
           phone: result.enquiry.phone_number,
+          service_type: result.enquiry.service_type || "",
           website: result.enquiry.website_url,
           source: result.enquiry.source || "",
           message: result.enquiry.message,
@@ -2279,6 +2299,24 @@ function AppRoutes() {
     onNavigate: (tab) => navigate(`/${tab}`),
     projects: projects,
   };
+  const isSuperAdmin = JSON.parse(localStorage.getItem("user") || "{}")?.role === 'Administrator';
+
+  if (isLoggedIn && showPortalPopup && isSuperAdmin) {
+    return (
+      <PortalSelectionModal
+        isOpen={showPortalPopup}
+        onClose={() => {
+          setShowPortalPopup(false);
+          sessionStorage.removeItem("justLoggedIn");
+        }}
+        onCancel={() => {
+          setShowPortalPopup(false);
+          sessionStorage.removeItem("justLoggedIn");
+          handleLogout();
+        }}
+      />
+    );
+  }
 
   return (
     <>

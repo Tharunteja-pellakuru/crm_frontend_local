@@ -42,6 +42,7 @@ import {
   Twitter,
   Linkedin,
   MessageCircle,
+  Layers,
 } from "lucide-react";
 import favIcon from "../../assets/fav-icon.png";
 import DatePicker from "../../components/ui/DatePicker";
@@ -55,6 +56,17 @@ import {
 } from "../../services/aiService";
 import { BASE_URL } from "../../constants/config";
 import { getAuthHeaders } from "../../utils/auth";
+
+export const SERVICE_TYPES = [
+  "UI/UX Design",
+  "Website Development",
+  "Custom Web Application",
+  "Mobile App Development",
+  "E-commerce Development",
+  "SEO / AEO / GEO",
+  "AMC / Technology Support",
+  "Other Technology Requirement",
+];
 
 const getSourceIcon = (source) => {
   if (!source) return <Share2 size={10} />;
@@ -155,7 +167,6 @@ const EnquiryList = ({
       const isMobile = windowWidth < 1024;
 
       const style = {
-        position: "fixed",
         zIndex: 99999,
         display: "flex",
         flexDirection: "column",
@@ -164,11 +175,14 @@ const EnquiryList = ({
       if (isMobile) {
         // Mobile styles: Centering handled by the Flexbox wrapper in JSX
         const popupWidth = Math.min(windowWidth - 32, 400);
-        style.width = `${popupWidth}px`;
+        style.position = "relative";
+        style.width = "100%";
+        style.maxWidth = `${popupWidth}px`;
         style.maxHeight = "calc(100dvh - 32px)";
         style.borderRadius = "24px";
       } else {
         // Desktop: Button-relative design
+        style.position = "fixed";
         const popupWidth = 384; // w-96
         let left = rect.right - popupWidth;
         if (left < 16) left = 16;
@@ -197,9 +211,25 @@ const EnquiryList = ({
     }
   }, [isFilterPopupOpen, aiAnalysisEnabled, activeTab]); // Recalculate if content expands (AI enabled) or tab changes
 
+  const [isMobileView, setIsMobileView] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 1024 : false
+  );
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobileView(window.innerWidth < 1024);
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
   useEffect(() => {
     const handleScrollResize = (e) => {
       if (isFilterPopupOpen) {
+        // In mobile view, the filter is a centered modal - never close it on scroll or resize
+        if (window.innerWidth < 1024) {
+          return;
+        }
         // If the scroll is happening inside the filter popup, don't close it
         if (e.type === "scroll" && filterPopupRef.current && filterPopupRef.current.contains(e.target)) {
           return;
@@ -236,20 +266,26 @@ const EnquiryList = ({
     name: "",
     email: "",
     phone: "",
+    service_type: "",
     website: "",
     source: "",
     message: "",
   });
   const [isEditSourceDropdownOpen, setIsEditSourceDropdownOpen] = useState(false);
+  const [isEditServiceTypeDropdownOpen, setIsEditServiceTypeDropdownOpen] = useState(false);
   const [isEnquiryStatusDropdownOpen, setIsEnquiryStatusDropdownOpen] =
     useState(false);
   const [isSourceDropdownOpen, setIsSourceDropdownOpen] = useState(false);
+  const [isServiceTypeDropdownOpen, setIsServiceTypeDropdownOpen] = useState(false);
+  const [isFilterServiceTypeDropdownOpen, setIsFilterServiceTypeDropdownOpen] = useState(false);
+  const [serviceTypeFilter, setServiceTypeFilter] = useState("All");
   const [holdModalOpen, setHoldModalOpen] = useState(false);
   const [holdReason, setHoldReason] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     phone: "",
+    service_type: "",
     website: "",
     source: "",
     message: "",
@@ -258,7 +294,15 @@ const EnquiryList = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Lock scroll when any modal is open
-  useScrollLock(leadModalOpen || holdModalOpen || showSimulateForm || showDeleteAllModal || showEditForm || showDetailsModal);
+  useScrollLock(
+    leadModalOpen ||
+    holdModalOpen ||
+    showSimulateForm ||
+    showDeleteAllModal ||
+    showEditForm ||
+    showDetailsModal ||
+    (isFilterPopupOpen && isMobileView)
+  );
 
   // Auto-select default model for AI Analysis
   useEffect(() => {
@@ -442,9 +486,14 @@ const EnquiryList = ({
     const matchesSearch =
       e.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       e.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (e.phone && e.phone.includes(searchTerm)) ||
+      (e.service_type && e.service_type.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (e.message && e.message.toLowerCase().includes(searchTerm.toLowerCase()));
 
     if (!matchesSearch) return false;
+
+    // Service Type Filter
+    if (serviceTypeFilter !== "All" && e.service_type !== serviceTypeFilter) return false;
 
     // Source Filter
     if (sourceFilter !== "All" && (e.source || "Other") !== sourceFilter) return false;
@@ -630,7 +679,7 @@ const EnquiryList = ({
     try {
       await onAdd({ ...formData });
       setShowSimulateForm(false);
-      setFormData({ name: "", email: "", phone: "", website: "", source: "", message: "" });
+      setFormData({ name: "", email: "", phone: "", service_type: "", website: "", source: "", message: "" });
       setActiveTab("new");
     } catch (err) {
       console.error("Add Enquiry Failed:", err);
@@ -646,6 +695,7 @@ const EnquiryList = ({
       name: enquiry.name || "",
       email: enquiry.email || "",
       phone: enquiry.phone || "",
+      service_type: enquiry.service_type || "",
       website: enquiry.website || "",
       source: enquiry.source || "",
       message: enquiry.message || "",
@@ -809,19 +859,19 @@ const EnquiryList = ({
               <button
                 onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
                 className={`w-full md:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-xl text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
-                  startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All"
+                  startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All"
                     ? "bg-indigo-50 border-indigo-500 text-indigo-600"
                     : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
                 }`}
               >
                 <Filter
                   size={14}
-                  className={startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" ? "text-indigo-600" : "text-slate-400"}
+                  className={startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All" ? "text-indigo-600" : "text-slate-400"}
                 />
                 <span>FILTERS</span>
-                {(startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All") && (
+                {(startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All") && (
                   <span className="flex items-center justify-center w-5 h-5 bg-indigo-600 text-white text-[10px] font-black rounded-full ml-1 shadow-sm">
-                    {[!!startDate, !!endDate, aiAnalysisEnabled, sourceFilter !== "All"].filter(Boolean).length}
+                    {[!!startDate, !!endDate, aiAnalysisEnabled, sourceFilter !== "All", serviceTypeFilter !== "All"].filter(Boolean).length}
                   </span>
                 )}
                 <ChevronDown
@@ -839,14 +889,12 @@ const EnquiryList = ({
                       onClick={() => setIsFilterPopupOpen(false)}
                     />
                     <div
-                      className={`${window.innerWidth < 1024 ? "fixed inset-0 flex items-center justify-center p-4 z-[99999] pointer-events-none" : ""}`}
+                      className={`${isMobileView ? "fixed inset-0 flex items-center justify-center p-4 z-[99999] pointer-events-none" : ""}`}
                     >
                       <div
                         ref={filterPopupRef}
                         className="bg-white border border-slate-200 shadow-[0_20px_50px_rgba(24,37,77,0.15)] overflow-hidden animate-fade-in-up ring-1 ring-black/5 rounded-3xl pointer-events-auto flex flex-col animate-pop"
                         style={filterPopupStyle}
-                        onWheel={(e) => e.stopPropagation()}
-                        onTouchMove={(e) => e.stopPropagation()}
                       >
                         {/* Sticky Header */}
                         <div className="flex-none p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 relative z-10">
@@ -856,25 +904,36 @@ const EnquiryList = ({
                               Filter Enquiries
                             </h3>
                           </div>
-                          {(startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All") && (
+                          <div className="flex items-center gap-2">
+                            {(startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All") && (
+                              <button
+                                onClick={() => {
+                                  setStartDate("");
+                                  setEndDate("");
+                                  setSourceFilter("All");
+                                  setServiceTypeFilter("All");
+                                  setAiAnalysisEnabled(false);
+                                  setHideIrrelevant(false);
+                                  setIsFilterPopupOpen(false);
+                                }}
+                                className="text-[10px] font-black text-[#F43F5E] hover:text-[#E11D48] tracking-wider uppercase transition-colors mr-1"
+                              >
+                                Clear All
+                              </button>
+                            )}
                             <button
-                              onClick={() => {
-                                setStartDate("");
-                                setEndDate("");
-                                setSourceFilter("All");
-                                setAiAnalysisEnabled(false);
-                                setHideIrrelevant(false);
-                                setIsFilterPopupOpen(false);
-                              }}
-                              className="text-[10px] font-black text-[#F43F5E] hover:text-[#E11D48] tracking-wider uppercase transition-colors"
+                              type="button"
+                              onClick={() => setIsFilterPopupOpen(false)}
+                              className="p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-lg transition-colors"
+                              aria-label="Close filters"
                             >
-                              Clear All
+                              <X size={16} />
                             </button>
-                          )}
+                          </div>
                         </div>
 
                         {/* Scrollable Body */}
-                        <div className="flex-1 p-5 space-y-4 overflow-y-auto custom-scrollbar">
+                        <div className="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto custom-scrollbar overscroll-contain">
                           {/* AI Settings Section - Only show in Inbox tab */}
                           {activeTab === "new" && (
                             <>
@@ -989,6 +1048,54 @@ const EnquiryList = ({
                               )}
                             </>
                           )}
+
+                          {/* Service Type Filter Section */}
+                          <div className="space-y-1.5">
+                            <label className="text-[10px] font-black text-slate-400 tracking-wider uppercase ml-1 flex items-center gap-1.5">
+                              <Layers size={12} /> Service Type
+                            </label>
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() => setIsFilterServiceTypeDropdownOpen(!isFilterServiceTypeDropdownOpen)}
+                                className="w-full h-11 flex items-center justify-between px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-[#18254D]/30 transition-all text-[#18254D]"
+                              >
+                                <span className={serviceTypeFilter !== "All" ? "text-[#18254D] truncate" : "text-slate-400 font-medium truncate"}>
+                                  {serviceTypeFilter === "All" ? "All Service Types" : serviceTypeFilter}
+                                </span>
+                                <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform duration-200 ${isFilterServiceTypeDropdownOpen ? "rotate-180" : ""}`} />
+                              </button>
+
+                              {isFilterServiceTypeDropdownOpen && (
+                                <>
+                                  <div className="fixed inset-0 z-[100000]" onClick={() => setIsFilterServiceTypeDropdownOpen(false)} />
+                                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[100001] animate-pop origin-top">
+                                    <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
+                                      <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Service Type</p>
+                                    </div>
+                                    <div className="max-h-[200px] overflow-y-auto custom-scrollbar p-1.5">
+                                      {["All", ...SERVICE_TYPES].map((st) => (
+                                        <button
+                                          key={st}
+                                          type="button"
+                                          onClick={() => {
+                                            setServiceTypeFilter(st);
+                                            setIsFilterServiceTypeDropdownOpen(false);
+                                          }}
+                                          className={`w-full text-left px-3 py-2 text-xs font-semibold tracking-wider transition-all rounded-xl flex items-center justify-between ${serviceTypeFilter === st ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}
+                                        >
+                                          <div className="flex items-center gap-2 truncate">
+                                            <Layers size={12} className="shrink-0 text-slate-400" />
+                                            <span className="truncate">{st === "All" ? "All Service Types" : st}</span>
+                                          </div>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </div>
 
                           {/* Source Filter Section */}
                           <div className="space-y-1.5">
@@ -1139,6 +1246,12 @@ const EnquiryList = ({
                         </div>
                         <div className="flex flex-col min-w-0">
                           <span className="text-[13px] font-bold text-[#18254D] truncate">{enquiry.name}</span>
+                          {enquiry.service_type && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded-md mt-0.5 w-fit truncate max-w-[150px]">
+                              <Layers size={10} className="shrink-0 text-indigo-500" />
+                              <span className="truncate">{enquiry.service_type}</span>
+                            </span>
+                          )}
                           <span className="text-[11px] font-semibold text-slate-500 mt-0.5">
                             {new Date(enquiry.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                           </span>
@@ -1247,6 +1360,12 @@ const EnquiryList = ({
                   </div>
                   <div className="min-w-0">
                     <div className="font-bold text-sm text-[#18254D] truncate">{enquiry.name}</div>
+                    {enquiry.service_type && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded-md mt-0.5 w-fit truncate max-w-[160px]">
+                        <Layers size={10} className="shrink-0 text-indigo-500" />
+                        <span className="truncate">{enquiry.service_type}</span>
+                      </span>
+                    )}
                     <div className="text-[10px] font-bold text-slate-400 mt-0.5">
                       {new Date(enquiry.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                     </div>
@@ -1471,18 +1590,59 @@ const EnquiryList = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
-                        Website URL (Optional)
+                        Service Type (Optional)
                       </label>
-                      <input
-                        type="text"
-                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
-                        placeholder="e.g. www.example.com"
-                        value={formData.website}
-                        onChange={(e) =>
-                          setFormData({ ...formData, website: e.target.value })
-                        }
-                      />
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setIsServiceTypeDropdownOpen(!isServiceTypeDropdownOpen)}
+                          className="w-full h-10 flex items-center justify-between px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-[#18254D]/30 transition-all text-[#18254D]"
+                        >
+                          <span className={formData.service_type ? "text-[#18254D] truncate" : "text-slate-400 font-medium truncate"}>
+                            {formData.service_type || "Select a service type..."}
+                          </span>
+                          <ChevronDown
+                            size={16}
+                            className={`text-slate-400 shrink-0 transition-transform duration-200 ${isServiceTypeDropdownOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+
+                        {isServiceTypeDropdownOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-[80]"
+                              onClick={() => setIsServiceTypeDropdownOpen(false)}
+                            />
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top max-h-60 overflow-y-auto no-scrollbar">
+                              <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0 z-10">
+                                <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
+                                  Select Service Type
+                                </p>
+                              </div>
+                              {SERVICE_TYPES.map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData({ ...formData, service_type: st });
+                                    setIsServiceTypeDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors flex items-center justify-between ${
+                                    formData.service_type === st
+                                      ? "bg-indigo-50 text-indigo-700 font-bold"
+                                      : "text-[#18254D] hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <span>{st}</span>
+                                  {formData.service_type === st && <CheckCircle size={14} className="text-indigo-600 shrink-0" />}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
+
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
                         Source (Optional)
@@ -1508,7 +1668,7 @@ const EnquiryList = ({
                               className="fixed inset-0 z-[80]"
                               onClick={() => setIsSourceDropdownOpen(false)}
                             />
-                            <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-bottom">
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top">
                               <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
                                 <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
                                   Select Source
@@ -1582,6 +1742,21 @@ const EnquiryList = ({
                         )}
                       </div>
                     </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
+                      Website URL (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
+                      placeholder="e.g. www.example.com"
+                      value={formData.website}
+                      onChange={(e) =>
+                        setFormData({ ...formData, website: e.target.value })
+                      }
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
@@ -1709,18 +1884,59 @@ const EnquiryList = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
-                        Website URL (Optional)
+                        Service Type (Optional)
                       </label>
-                      <input
-                        type="text"
-                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
-                        placeholder="e.g. www.example.com"
-                        value={editFormData.website}
-                        onChange={(e) =>
-                          setEditFormData({ ...editFormData, website: e.target.value })
-                        }
-                      />
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditServiceTypeDropdownOpen(!isEditServiceTypeDropdownOpen)}
+                          className="w-full h-10 flex items-center justify-between px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-[#18254D]/30 transition-all text-[#18254D]"
+                        >
+                          <span className={editFormData.service_type ? "text-[#18254D] truncate" : "text-slate-400 font-medium truncate"}>
+                            {editFormData.service_type || "Select a service type..."}
+                          </span>
+                          <ChevronDown
+                            size={16}
+                            className={`text-slate-400 shrink-0 transition-transform duration-200 ${isEditServiceTypeDropdownOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+
+                        {isEditServiceTypeDropdownOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-[80]"
+                              onClick={() => setIsEditServiceTypeDropdownOpen(false)}
+                            />
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top max-h-60 overflow-y-auto no-scrollbar">
+                              <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0 z-10">
+                                <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
+                                  Select Service Type
+                                </p>
+                              </div>
+                              {SERVICE_TYPES.map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  onClick={() => {
+                                    setEditFormData({ ...editFormData, service_type: st });
+                                    setIsEditServiceTypeDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors flex items-center justify-between ${
+                                    editFormData.service_type === st
+                                      ? "bg-indigo-50 text-indigo-700 font-bold"
+                                      : "text-[#18254D] hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <span>{st}</span>
+                                  {editFormData.service_type === st && <CheckCircle size={14} className="text-indigo-600 shrink-0" />}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
+
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
                         Source (Optional)
@@ -1746,7 +1962,7 @@ const EnquiryList = ({
                               className="fixed inset-0 z-[80]"
                               onClick={() => setIsEditSourceDropdownOpen(false)}
                             />
-                            <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-bottom">
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top">
                               <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
                                 <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
                                   Select Source
@@ -1820,6 +2036,21 @@ const EnquiryList = ({
                         )}
                       </div>
                     </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
+                      Website URL (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
+                      placeholder="e.g. www.example.com"
+                      value={editFormData.website}
+                      onChange={(e) =>
+                        setEditFormData({ ...editFormData, website: e.target.value })
+                      }
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
@@ -1980,6 +2211,15 @@ const EnquiryList = ({
                     ) : (
                       "N/A"
                     )}
+                  </p>
+                </div>
+
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                  <p className="text-[10px] font-black tracking-widest text-slate-400 uppercase mb-2 flex items-center gap-1.5">
+                    <Layers size={12} /> Service Type
+                  </p>
+                  <p className="text-sm font-semibold text-[#18254D] break-all">
+                    {selectedEnquiry.service_type || "N/A"}
                   </p>
                 </div>
               </div>
@@ -2159,7 +2399,7 @@ const EnquiryList = ({
                             className="fixed inset-0 z-[80]"
                             onClick={() => setIsEnquiryStatusDropdownOpen(false)}
                           />
-                          <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-bottom">
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top">
                             <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
                               <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
                                 Select Status
@@ -2231,7 +2471,7 @@ const EnquiryList = ({
                             className="fixed inset-0 z-[80]"
                             onClick={() => setIsPromoteSourceDropdownOpen(false)}
                           />
-                          <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-bottom max-h-48 overflow-y-auto no-scrollbar">
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top max-h-48 overflow-y-auto no-scrollbar">
                             <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0 z-10">
                               <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
                                 Select Source
