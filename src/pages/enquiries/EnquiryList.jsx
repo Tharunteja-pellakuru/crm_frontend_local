@@ -469,8 +469,8 @@ const EnquiryList = ({
     if (!matchesTab) return false;
 
     const matchesSearch =
-      e.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      e.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (e.name && e.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (e.email && e.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (e.phone && e.phone.includes(searchTerm)) ||
       (e.service_type && e.service_type.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (e.message && e.message.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -542,14 +542,14 @@ const EnquiryList = ({
   const openLeadModal = (enquiry) => {
     setSelectedEnquiry(enquiry);
     setPromoteFormData({
-      name: enquiry.name,
-      email: enquiry.email,
-      phone: enquiry.phone,
-      website: enquiry.website,
+      name: enquiry.name || "",
+      email: enquiry.email || "",
+      phone: enquiry.phone || "",
+      website: enquiry.website || "",
       leadType: "Hot",
       country: enquiry.countryName || enquiry.country || "India",
       countryCode: enquiry.countryCode || "+91",
-      notes: enquiry.message,
+      notes: enquiry.message || "",
       source: enquiry.source || "Web",
     });
     setLeadModalOpen(true);
@@ -558,7 +558,12 @@ const EnquiryList = ({
   const confirmLeadConversion = async () => {
     if (!selectedEnquiry) return;
 
-    const isValid = validateForm(promoteFormData, {
+    const cleanedPromoteData = {
+      ...promoteFormData,
+      email: (promoteFormData.email || "").trim(),
+    };
+
+    const isValid = validateForm(cleanedPromoteData, {
       name: {
         required: true,
         minLength: 2,
@@ -589,7 +594,7 @@ const EnquiryList = ({
       // Pass the data to the parent handler
       onPromote(
         {
-          ...promoteFormData,
+          ...cleanedPromoteData,
           status: "Lead", // Ensure handleAddClient knows it's a lead
         },
         selectedEnquiry.id || selectedEnquiry.uuid,
@@ -634,7 +639,12 @@ const EnquiryList = ({
   const handleSimulateSubmit = async (e) => {
     e.preventDefault();
 
-    const isValid = validateForm(formData, {
+    const cleanedFormData = {
+      ...formData,
+      email: (formData.email || "").trim(),
+    };
+
+    const isValid = validateForm(cleanedFormData, {
       name: {
         required: true,
         minLength: 2,
@@ -662,7 +672,7 @@ const EnquiryList = ({
 
     setIsSubmitting(true);
     try {
-      await onAdd({ ...formData });
+      await onAdd({ ...cleanedFormData });
       setShowSimulateForm(false);
       setFormData({ name: "", email: "", phone: "", service_type: "", website: "", source: "", message: "" });
       setActiveTab("new");
@@ -691,7 +701,12 @@ const EnquiryList = ({
   const handleEditSubmit = async (e) => {
     e.preventDefault();
 
-    const isValid = validateForm(editFormData, {
+    const cleanedEditData = {
+      ...editFormData,
+      email: (editFormData.email || "").trim(),
+    };
+
+    const isValid = validateForm(cleanedEditData, {
       name: {
         required: true,
         minLength: 2,
@@ -719,7 +734,7 @@ const EnquiryList = ({
 
     setIsSubmitting(true);
     try {
-      const success = await onEdit({ ...editFormData });
+      const success = await onEdit({ ...cleanedEditData });
       if (success) {
         setShowEditForm(false);
       }

@@ -628,7 +628,7 @@ function AppRoutes() {
       const transformedEnquiries = data.enquiries.map((e) => ({
         id: e.enquiry_id || e.uuid,
         name: e.full_name,
-        email: e.email,
+        email: e.email || "",
         phone: e.phone_number,
         service_type: e.service_type || "",
         website: e.website_url,
@@ -1945,7 +1945,7 @@ function AppRoutes() {
         headers: getAuthHeaders(),
         body: JSON.stringify({
           full_name: updatedData.name,
-          email: updatedData.email,
+          email: updatedData.email?.trim() || null,
           phone_number: updatedData.phone,
           service_type: updatedData.service_type || null,
           website_url: updatedData.website,
@@ -1959,7 +1959,7 @@ function AppRoutes() {
         const updatedEnquiry = {
           id: result.enquiry.enquiry_id,
           name: result.enquiry.full_name,
-          email: result.enquiry.email,
+          email: result.enquiry.email || "",
           phone: result.enquiry.phone_number,
           service_type: result.enquiry.service_type || "",
           website: result.enquiry.website_url,
@@ -2095,7 +2095,7 @@ function AppRoutes() {
         headers: getAuthHeaders(),
         body: JSON.stringify({
           full_name: data.name,
-          email: data.email,
+          email: data.email?.trim() || null,
           phone_number: data.phone,
           service_type: data.service_type || null,
           website_url: data.website,
@@ -2110,7 +2110,7 @@ function AppRoutes() {
         const newEnquiry = {
           id: result.enquiry.enquiry_id,
           name: result.enquiry.full_name,
-          email: result.enquiry.email,
+          email: result.enquiry.email || "",
           phone: result.enquiry.phone_number,
           service_type: result.enquiry.service_type || "",
           website: result.enquiry.website_url,
@@ -2124,7 +2124,8 @@ function AppRoutes() {
         setEnquiries((prev) => [newEnquiry, ...prev]);
         toast.success("Enquiry added successfully!");
       } else {
-        toast.error("Failed to add enquiry.");
+        const errData = await res.json().catch(() => ({}));
+        toast.error(errData.message || "Failed to add enquiry.");
       }
     } catch (err) {
       console.error("Error adding enquiry:", err);
