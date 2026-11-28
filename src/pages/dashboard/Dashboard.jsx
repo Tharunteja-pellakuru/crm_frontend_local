@@ -91,7 +91,7 @@ function StatCard({ title, value, trend, trendUp, badge, icon, description, dela
   );
 }
 
-function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], onSelectFollowUp, onNavigate, onClearNotifications, loading = false }) {
+function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], onSelectFollowUp, onNavigate, onMarkNotificationRead, onClearNotifications, loading = false }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showAppSwitcher, setShowAppSwitcher] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -144,14 +144,18 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
   const handleNotifClick = async (n) => {
     if (n.isDb) {
       if (n.status === "new") {
-        try {
-          await fetch(`${BASE_URL}/api/update-enquiry-status/${n.dbId}`, {
-            method: "PUT",
-            headers: getAuthHeaders(),
-            body: JSON.stringify({ status: "read" })
-          });
-        } catch (err) {
-          console.error("Failed to mark notification as read:", err);
+        if (onMarkNotificationRead) {
+          await onMarkNotificationRead(n.dbId);
+        } else {
+          try {
+            await fetch(`${BASE_URL}/api/update-enquiry-status/${n.dbId}`, {
+              method: "PUT",
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ status: "Read" })
+            });
+          } catch (err) {
+            console.error("Failed to mark notification as read:", err);
+          }
         }
       }
       onNavigate("enquiries");
@@ -754,7 +758,12 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                       <div className="flex items-center gap-2.5">
                         <button
                           onClick={handleMarkAllRead}
-                          className="text-[11px] font-bold text-[#3B82F6] hover:text-blue-700 transition-colors"
+                          disabled={unreadCount === 0}
+                          className={`text-[11px] font-bold transition-colors ${
+                            unreadCount === 0
+                              ? "text-slate-300 cursor-not-allowed"
+                              : "text-[#3B82F6] hover:text-blue-700 cursor-pointer"
+                          }`}
                         >
                           Mark all as read
                         </button>

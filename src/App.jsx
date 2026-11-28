@@ -2329,6 +2329,7 @@ function AppRoutes() {
               onSelectFollowUp={handleClientSelect}
               onViewAllFollowUps={() => navigate("/followups")}
               onNavigate={(tab) => navigate(`/${tab}`)}
+              onMarkNotificationRead={handleMarkNotificationRead}
               onClearNotifications={handleClearNotifications}
             />
           }
