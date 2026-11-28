@@ -23,7 +23,7 @@ function Sidebar({
 }) {
   const userStr = localStorage.getItem("user");
   const user = userStr ? JSON.parse(userStr) : null;
-  const isSuperAdmin = user?.role === "Administrator";
+  const isSuperAdmin = user?.role === "Super Admin";
 
   // Menu items with proper suitable icons for each CRM page
   const menuItems = [

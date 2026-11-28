@@ -678,8 +678,8 @@ function AppRoutes() {
     }
     setIsLoggedIn(true);
     
-    // Portal selection page is only for Super Admins (role === 'Administrator')
-    if (data.user?.role === 'Administrator') {
+    // Portal selection page is only for Super Admins (role === 'Super Admin')
+    if (data.user?.role === 'Super Admin') {
       sessionStorage.setItem("justLoggedIn", "true");
       setShowPortalPopup(true);
     } else {
@@ -2005,20 +2005,42 @@ function AppRoutes() {
     ]);
   }
 
+  async function handleMarkNotificationRead(enquiryId) {
+    try {
+      const res = await fetch(`${BASE_URL}/api/update-enquiry-status/${enquiryId}`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ status: "Read" }),
+      });
+
+      if (res.ok) {
+        setEnquiries((prev) =>
+          prev.map((e) => (e.id == enquiryId && e.status === "new" ? { ...e, status: "read" } : e))
+        );
+      }
+    } catch (err) {
+      console.error("Failed to mark notification as read:", err);
+    }
+  }
+
   async function handleClearNotifications() {
     const newEnquiries = enquiries.filter(e => e.status === "new");
     if (newEnquiries.length === 0) return;
 
     try {
-      await Promise.all(
+      const responses = await Promise.all(
         newEnquiries.map(e => 
           fetch(`${BASE_URL}/api/update-enquiry-status/${e.id}`, {
             method: "PUT",
             headers: getAuthHeaders(),
-            body: JSON.stringify({ status: "read" })
+            body: JSON.stringify({ status: "Read" })
           })
         )
       );
+
+      if (responses.some(res => !res.ok)) {
+        throw new Error("Failed to update one or more notifications");
+      }
       
       setEnquiries((prev) =>
         prev.map((e) => (e.status === "new" ? { ...e, status: "read" } : e)),
@@ -2241,7 +2263,7 @@ function AppRoutes() {
     onNavigate: (tab) => navigate(`/${tab}`),
     projects: projects,
   };
-  const isSuperAdmin = JSON.parse(localStorage.getItem("user") || "{}")?.role === 'Administrator';
+  const isSuperAdmin = JSON.parse(localStorage.getItem("user") || "{}")?.role === 'Super Admin';
 
   if (isLoggedIn && showPortalPopup && isSuperAdmin) {
     return (
