@@ -46,6 +46,7 @@ import {
   Linkedin,
   MessageCircle,
   Users,
+  ArrowUpDown,
 } from "lucide-react";
 import DatePicker from "../../components/ui/DatePicker";
 import ConvertToClientModal from "../../components/clients/ConvertToClientModal";
@@ -168,6 +169,31 @@ const LeadList = ({
       }
     };
   }, [isFilterPopupOpen, updateFilterPopupPosition]);
+
+  const [sortBy, setSortBy] = useState("priority");
+  const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
+  const sortButtonRef = useRef(null);
+  const [sortDropdownStyle, setSortDropdownStyle] = useState({});
+
+  useEffect(() => {
+    if (isSortDropdownOpen && sortButtonRef.current) {
+      const rect = sortButtonRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const width = Math.max(rect.width, 220);
+      const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16));
+      setSortDropdownStyle({
+        position: "fixed",
+        left: `${left}px`,
+        width: `${width}px`,
+        zIndex: 100001,
+        ...(openUp
+          ? { bottom: `${window.innerHeight - rect.top + 8}px`, maxHeight: `${Math.min(280, spaceAbove)}px` }
+          : { top: `${rect.bottom + 8}px`, maxHeight: `${Math.min(280, spaceBelow)}px` }),
+      });
+    }
+  }, [isSortDropdownOpen]);
 
   const [isTierDropdownOpen, setIsTierDropdownOpen] = useState(false);
   const [isAddStatusDropdownOpen, setIsAddStatusDropdownOpen] = useState(false);
@@ -638,6 +664,19 @@ const LeadList = ({
 
     return matchesSearch && matchesStatus && matchesLeadType;
   }).sort((a, b) => {
+    if (sortBy === "newest") {
+      return new Date(b.joinedDate || 0) - new Date(a.joinedDate || 0);
+    }
+    if (sortBy === "oldest") {
+      return new Date(a.joinedDate || 0) - new Date(b.joinedDate || 0);
+    }
+    if (sortBy === "name_asc") {
+      return (a.name || "").localeCompare(b.name || "");
+    }
+    if (sortBy === "name_desc") {
+      return (b.name || "").localeCompare(a.name || "");
+    }
+    // default: priority (Hot -> Warm -> Cold, then newest)
     const priority = { Hot: 1, Warm: 2, Cold: 3 };
     const aPriority = priority[a.leadType] || 4;
     const bPriority = priority[b.leadType] || 4;
@@ -767,7 +806,7 @@ const LeadList = ({
           <div className="w-full lg:w-auto">
             <button
               onClick={() => setShowAddModal(true)}
-              className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#18254D] text-white rounded-2xl hover:bg-slate-800 transition-all text-[13px] font-bold tracking-wider shadow-lg active:scale-95 group"
+              className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#18254D] text-white rounded-[10px] hover:bg-slate-800 transition-all text-[13px] font-bold tracking-wider shadow-lg active:scale-95 group"
             >
               <Plus size={16} strokeWidth={2.5} className="group-hover:rotate-90 transition-transform" />
               Add Lead
@@ -778,7 +817,7 @@ const LeadList = ({
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* FIX: added min-w-0 on inner text div of every stat card to prevent overflow at 320px */}
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0"><Briefcase className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
@@ -787,7 +826,7 @@ const LeadList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-rose-50 text-rose-500 shrink-0"><Flame className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
@@ -796,7 +835,7 @@ const LeadList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-amber-50 text-amber-500 shrink-0"><Sun className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
@@ -805,7 +844,7 @@ const LeadList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-sky-50 text-sky-500 shrink-0"><Snowflake className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
@@ -831,10 +870,67 @@ const LeadList = ({
             </div>
 
             {/* FIX: added shrink-0 to prevent filter button from being squeezed on 768–900px */}
-            <div className="relative w-full md:w-auto flex-none shrink-0" ref={filterButtonRef}>
+            <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto flex-none shrink-0">
+              {/* Sort By Button */}
+              <div className="relative w-full sm:w-auto flex-none" ref={sortButtonRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
+                  className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-[10px] text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
+                    sortBy !== "priority"
+                      ? "bg-secondary/5 border-secondary text-secondary"
+                      : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
+                  }`}
+                >
+                  <ArrowUpDown size={14} className={sortBy !== "priority" ? "text-secondary" : "text-slate-400"} />
+                  <span>SORT BY</span>
+                  <ChevronDown size={14} className={`transition-transform duration-300 ${isSortDropdownOpen ? "rotate-180" : ""}`} />
+                </button>
+
+                {isSortDropdownOpen && createPortal(
+                  <>
+                    <div className="fixed inset-0 z-[100000]" onClick={() => setIsSortDropdownOpen(false)} />
+                    <div
+                      className="bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-pop"
+                      style={sortDropdownStyle}
+                    >
+                      <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 shrink-0">
+                        <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Sort Leads</p>
+                      </div>
+                      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
+                        {[
+                          { value: "priority", label: "Priority (Hot → Cold)" },
+                          { value: "newest", label: "Newest First" },
+                          { value: "oldest", label: "Oldest First" },
+                          { value: "name_asc", label: "Name (A–Z)" },
+                          { value: "name_desc", label: "Name (Z–A)" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setSortBy(opt.value);
+                              setIsSortDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-xs font-semibold tracking-wider transition-all rounded-xl flex items-center justify-between ${sortBy === opt.value ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <ArrowUpDown size={12} className="shrink-0 text-slate-400" />
+                              <span>{opt.label}</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>,
+                  document.body
+                )}
+              </div>
+
+              <div className="relative w-full sm:w-auto flex-none shrink-0" ref={filterButtonRef}>
               <button
                 onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
-                className={`w-full md:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-xl text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
+                className={`w-full md:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-[10px] text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
                   leadTypeFilter !== "All" || startDate || endDate
                     ? "bg-secondary/5 border-secondary text-secondary"
                     : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
@@ -901,6 +997,7 @@ const LeadList = ({
                 </>,
                 document.body
               )}
+              </div>
             </div>
           </div>
         </div>
@@ -1084,7 +1181,7 @@ const LeadList = ({
               <div
                 key={lead.lead_id ? `lead-mobile-${lead.lead_id}` : `lead-mobile-idx-${index}`}
                 onClick={() => lead.status !== "Dismissed" && onSelectLead(lead)}
-                className={`bg-white p-4 rounded-2xl border transition-all ${lead.status === "Dismissed" ? "border-slate-100 opacity-80 shadow-none cursor-default" : "border-slate-200 shadow-sm hover:shadow-md active:scale-[0.98] cursor-pointer"}`}
+                className={`bg-white p-4 rounded-[10px] border transition-all ${lead.status === "Dismissed" ? "border-slate-100 opacity-80 shadow-none cursor-default" : "border-slate-200 shadow-sm hover:shadow-md active:scale-[0.98] cursor-pointer"}`}
               >
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3 min-w-0">

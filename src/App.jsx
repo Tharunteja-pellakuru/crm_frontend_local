@@ -1951,6 +1951,7 @@ function AppRoutes() {
           website_url: updatedData.website,
           source: updatedData.source,
           message: updatedData.message,
+          ...(updatedData.holdReason !== undefined ? { remarks: updatedData.holdReason } : {}),
         }),
       });
 
@@ -1968,6 +1969,7 @@ function AppRoutes() {
           status: result.enquiry.status.toLowerCase(),
           date: result.enquiry.created_at,
           remarks: result.enquiry.remarks || "",
+          holdReason: result.enquiry.remarks || "",
           createdByName: result.enquiry.created_by_name || null,
         };
 
@@ -2221,6 +2223,79 @@ function AppRoutes() {
     }
   }
 
+  async function handleDeleteSelectedEnquiries(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return;
+    try {
+      const results = await Promise.all(
+        ids.map(async (id) => {
+          const res = await fetch(`${BASE_URL}/api/delete-enquiry/${id}`, {
+            method: "DELETE",
+            headers: getAuthHeaders(),
+          });
+          return res.ok ? id : null;
+        })
+      );
+
+      const deletedIds = results.filter((id) => id !== null);
+      if (deletedIds.length > 0) {
+        const deletedSet = new Set(deletedIds.map(String));
+        setEnquiries((prev) => prev.filter((e) => !deletedSet.has(String(e.id))));
+        setLeads((prev) => prev.filter((l) => !deletedSet.has(String(l.enquiry_id))));
+        setClients((prev) => prev.filter((c) => !deletedSet.has(String(c.enquiry_id))));
+        toast.success(
+          deletedIds.length === 1
+            ? "Enquiry deleted successfully!"
+            : `${deletedIds.length} enquiries deleted successfully!`
+        );
+      }
+      if (deletedIds.length < ids.length) {
+        toast.error(`Failed to delete ${ids.length - deletedIds.length} enquiry(s).`);
+      }
+    } catch (err) {
+      console.error("Error deleting selected enquiries:", err);
+      toast.error("An error occurred while deleting enquiries.");
+    }
+  }
+
+  async function handleRestoreSelectedEnquiries(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return;
+    try {
+      const results = await Promise.all(
+        ids.map(async (id) => {
+          const res = await fetch(`${BASE_URL}/api/update-enquiry-status/${id}`, {
+            method: "PUT",
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ status: "New", remarks: "" }),
+          });
+          return res.ok ? id : null;
+        })
+      );
+
+      const restoredIds = results.filter((id) => id !== null);
+      if (restoredIds.length > 0) {
+        const restoredSet = new Set(restoredIds.map(String));
+        setEnquiries((prev) =>
+          prev.map((e) =>
+            restoredSet.has(String(e.id))
+              ? { ...e, status: "new", remarks: "", holdReason: "" }
+              : e
+          )
+        );
+        toast.success(
+          restoredIds.length === 1
+            ? "Enquiry restored to Inbox!"
+            : `${restoredIds.length} enquiries restored to Inbox!`
+        );
+      }
+      if (restoredIds.length < ids.length) {
+        toast.error(`Failed to restore ${ids.length - restoredIds.length} enquiry(s).`);
+      }
+    } catch (err) {
+      console.error("Error restoring selected enquiries:", err);
+      toast.error("An error occurred while restoring enquiries.");
+    }
+  }
+
   async function handlePromoteEnquiry(leadData, enquiryUuid) {
     try {
       // Find enquiry by UUID if possible, or use the one from state
@@ -2254,6 +2329,7 @@ function AppRoutes() {
   const followUpProps = {
     followUps,
     clients,
+    leads,
     loading: followUpsLoading,
     onToggleStatus: handleToggleFollowUpStatus,
     onAddFollowUp: handleAddFollowUp,
@@ -2346,10 +2422,8 @@ function AppRoutes() {
               onHold={(id) => handleUpdateEnquiryStatus(id, "Hold")}
               onRestore={(id) => handleUpdateEnquiryStatus(id, "New", "")}
               onDelete={handleDeleteEnquiry}
-              onDeleteAll={() => {
-                const dismissed = enquiries.filter(e => e.status === "dismissed");
-                dismissed.forEach(e => handleDeleteEnquiry(e.id));
-              }}
+              onDeleteSelected={handleDeleteSelectedEnquiries}
+              onRestoreSelected={handleRestoreSelectedEnquiries}
               onUpdate={handleUpdateEnquiryStatus}
               onAdd={handleAddEnquiry}
               onEdit={handleEditEnquiry}

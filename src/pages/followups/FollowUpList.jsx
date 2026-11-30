@@ -71,6 +71,7 @@ const parseLocalDate = (dateStr) => {
 const FollowUpList = ({
   followUps,
   clients,
+  leads = [],
   projects,
   onToggleStatus,
   onAddFollowUp,
@@ -210,20 +211,44 @@ const FollowUpList = ({
 
   useScrollLock(showAddModal || showCompletionModal || showDetailsModal || showAddAnotherPrompt || isFilterPopupOpen);
 
-  const getClientById = (id, leadId, projectId) => {
-    if (!id && !leadId && !projectId) return null;
-    let client = clients.find(
-      (c) =>
-        (id && (c.id == id || c.client_id == id)) ||
-        (leadId && (c.lead_id == leadId || c.id == leadId)),
-    );
-    if (!client && projectId) {
+  const getClientById = (id, leadId, projectId, followUp = null) => {
+    if (!id && !leadId && !projectId && !followUp?.leadName) return null;
+
+    if (projectId) {
       const project = projects.find((p) => p.id == projectId || p.project_id == projectId);
       if (project) {
-        client = clients.find((c) => c.id == project.clientId || c.client_id == project.clientId);
+        const projectClient = clients.find(
+          (c) => c.id == project.clientId || c.client_id == project.clientId
+        );
+        if (projectClient) return projectClient;
       }
     }
-    return client;
+
+    if (leadId) {
+      const lead = leads.find((l) => l.id == leadId || l.lead_id == leadId);
+      if (lead) return lead;
+
+      const linkedClient = clients.find((c) => c.lead_id == leadId);
+      if (linkedClient) return linkedClient;
+
+      if (followUp?.leadName) {
+        return {
+          id: leadId,
+          lead_id: leadId,
+          name: followUp.leadName,
+          phone: followUp.leadPhone || "",
+          country_code: followUp.leadCountryCode || "",
+          email: followUp.leadEmail || "",
+        };
+      }
+    }
+
+    if (id) {
+      const client = clients.find((c) => c.id == id || c.client_id == id);
+      if (client) return client;
+    }
+
+    return null;
   };
 
   // ─── FIX: use date-string comparison (YYYY-MM-DD) so Overdue and Today
@@ -240,7 +265,7 @@ const FollowUpList = ({
   const isToday = (date) => getDateStr(date) === getTodayStr();
 
   const baseFiltered = followUps.filter((f) => {
-    const client = getClientById(f.clientId, f.leadId, f.projectId);
+    const client = getClientById(f.clientId, f.leadId, f.projectId, f);
     if (typeFilter !== "All") {
       if (typeFilter === "Lead") {
         if (!f.leadId || f.projectId) return false;
@@ -371,7 +396,9 @@ const FollowUpList = ({
     const time24 = `${hour.toString().padStart(2, "0")}:${formData.timeMinute}`;
     const combinedDateTime = `${formData.followup_date} ${time24}:00`;
 
-    const selectedClient = clients.find((c) => c.id == formData.clientId);
+    const selectedClient =
+      getClientById(formData.clientId, formData.leadId, formData.projectId, formData) ||
+      clients.find((c) => c.id == formData.clientId);
     const finalClientId =
       selectedClient?.status === "Active" && selectedClient.lead_id
         ? selectedClient.lead_id
@@ -468,7 +495,7 @@ const FollowUpList = ({
       const startTime = parseLocalDate(f.dueDate);
       const endTime = new Date(startTime.getTime() + 30 * 60000);
       
-      const client = getClientById(f.clientId, f.leadId, f.projectId);
+      const client = getClientById(f.clientId, f.leadId, f.projectId, f);
       const eventData = {
         title: `Follow-up: ${f.title}`,
         description: `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n 📋 Follow-up Title\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n 📌 TITLE:     ${f.title}\n 👤 CLIENT:    ${client?.name || "N/A"}\n 🏢 COMPANY:   ${client?.company || "N/A"}\n 📞 MODE:      ${f.followup_mode || "Call"}\n\n ──────────────────────────────\n 📝 DESCRIPTION:\n ${f.description || "No description provided."}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nGenerated via Parivartan CRM`,
@@ -866,7 +893,7 @@ const FollowUpList = ({
             </div>
           ) : (
             currentFollowUps.map((f, index) => {
-              const client = getClientById(f.clientId, f.leadId, f.projectId);
+              const client = getClientById(f.clientId, f.leadId, f.projectId, f);
               const getRowBg = (priority) => {
                 switch (priority) {
                   case 'High': return 'bg-[#F43F5E]/15 hover:bg-[#F43F5E]/25 border-[#F43F5E]/30';
@@ -1094,7 +1121,7 @@ const FollowUpList = ({
                   </tr>
                 ) : (
                   currentFollowUps.map((f, index) => {
-                    const client = getClientById(f.clientId, f.leadId, f.projectId);
+                    const client = getClientById(f.clientId, f.leadId, f.projectId, f);
                     const getRowBg = (priority) => {
                       switch (priority) {
                         case 'High': return 'bg-[#F43F5E]/15 hover:bg-[#F43F5E]/25 border-[#F43F5E]/30';
@@ -1382,7 +1409,7 @@ const FollowUpList = ({
               </div>
               <div className="p-6 sm:p-7 overflow-y-auto space-y-6">
                 {(() => {
-                  const modalClient = getClientById(selectedFollowUpForDetails.clientId, selectedFollowUpForDetails.leadId, selectedFollowUpForDetails.projectId);
+                  const modalClient = getClientById(selectedFollowUpForDetails.clientId, selectedFollowUpForDetails.leadId, selectedFollowUpForDetails.projectId, selectedFollowUpForDetails);
                   return (
                     <>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1991,9 +2018,15 @@ const FollowUpList = ({
                           className="w-full flex items-center justify-between px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] shadow-sm hover:bg-white hover:border-[#18254D]/20 transition-all"
                         >
                           <span className="truncate max-w-[90%]">
-                            {formData.clientId
-                              ? clients.find((c) => c.id == formData.clientId)
-                                  ?.name
+                            {formData.clientId || formData.leadId
+                              ? getClientById(
+                                  formData.clientId,
+                                  formData.leadId,
+                                  formData.projectId,
+                                  formData
+                                )?.name ||
+                                formData.leadName ||
+                                "Unknown"
                               : typeFilter === "Lead"
                                 ? "Select a lead..."
                                 : "Select a client or lead..."}
@@ -2030,14 +2063,20 @@ const FollowUpList = ({
                                 </div>
                               </div>
                               <div className="overflow-y-auto max-h-60">
-                                {clients
+                                {(typeFilter === "Lead"
+                                  ? leads.map((l) => ({ ...l, _optType: "Lead" }))
+                                  : [
+                                      ...leads.map((l) => ({ ...l, _optType: "Lead" })),
+                                      ...clients
+                                        .filter((c) => c.status === "Active")
+                                        .map((c) => ({ ...c, _optType: "Active" })),
+                                    ]
+                                )
                                   .filter((c) => {
                                     if (
                                       typeFilter === "Lead" &&
-                                      (c.status !== "Lead" || c.isConverted)
+                                      (c.status === "Dismissed" || c.isConverted)
                                     )
-                                      return false;
-                                    if (typeFilter !== "Lead" && c.status !== "Active" && c.status !== "Lead")
                                       return false;
                                     if (!clientSearchTerm.trim()) return true;
                                     const q = clientSearchTerm.toLowerCase();
@@ -2046,24 +2085,31 @@ const FollowUpList = ({
                                       c.company?.toLowerCase().includes(q)
                                     );
                                   })
-                                  .map((c) => (
-                                    <button
-                                      key={`client-opt-${c.id}`}
-                                      type="button"
-                                      onClick={() => {
-                                        setFormData({
-                                          ...formData,
-                                          clientId: c.id,
-                                        });
-                                        setIsClientDropdownOpen(false);
-                                        setClientSearchTerm("");
-                                      }}
-                                      className={`w-full text-left px-4 py-2.5 text-[12px] font-bold tracking-widest transition-colors ${
-                                        formData.clientId == c.id
-                                          ? "bg-slate-100 text-secondary"
-                                          : "text-[#18254D] hover:bg-slate-50"
-                                      }`}
-                                    >
+                                  .map((c) => {
+                                    const isSelected =
+                                      c._optType === "Lead"
+                                        ? formData.leadId == c.id || (!formData.leadId && formData.clientId == c.id)
+                                        : !formData.leadId && formData.clientId == c.id;
+                                    return (
+                                      <button
+                                        key={`${c._optType}-opt-${c.id}`}
+                                        type="button"
+                                        onClick={() => {
+                                          setFormData({
+                                            ...formData,
+                                            clientId: c.id,
+                                            leadId: c._optType === "Lead" ? c.id : (c.lead_id || ""),
+                                            leadName: c.name,
+                                          });
+                                          setIsClientDropdownOpen(false);
+                                          setClientSearchTerm("");
+                                        }}
+                                        className={`w-full text-left px-4 py-2.5 text-[12px] font-bold tracking-widest transition-colors ${
+                                          isSelected
+                                            ? "bg-slate-100 text-secondary"
+                                            : "text-[#18254D] hover:bg-slate-50"
+                                        }`}
+                                      >
                                       <div className="flex flex-col">
                                         <span>{c.name}</span>
                                         {c.company && (
@@ -2073,11 +2119,15 @@ const FollowUpList = ({
                                         )}
                                       </div>
                                     </button>
-                                  ))}
-                                {clients.filter((c) => {
+                                    );
+                                  })}
+                                {(typeFilter === "Lead"
+                                  ? leads
+                                  : [...leads, ...clients.filter((c) => c.status === "Active")]
+                                ).filter((c) => {
                                   if (
                                     typeFilter === "Lead" &&
-                                    (c.status !== "Lead" || c.isConverted)
+                                    (c.status === "Dismissed" || c.isConverted)
                                   )
                                     return false;
                                   if (!clientSearchTerm.trim()) return true;

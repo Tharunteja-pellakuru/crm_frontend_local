@@ -43,6 +43,7 @@ import {
   Linkedin,
   MessageCircle,
   Layers,
+  ArrowUpDown,
 } from "lucide-react";
 import favIcon from "../../assets/fav-icon.png";
 import DatePicker from "../../components/ui/DatePicker";
@@ -69,18 +70,18 @@ export const SERVICE_TYPES = [
 ];
 
 const getSourceIcon = (source) => {
-  if (!source) return <Share2 size={10} />;
+  if (!source) return <Share2 size={12} className="shrink-0" />;
   const s = source.toLowerCase();
-  if (s.includes("facebook") || s.includes("fb") || s.includes("meta")) return <Facebook size={10} />;
-  if (s.includes("instagram") || s.includes("ig")) return <Instagram size={10} />;
-  if (s.includes("twitter") || s.includes("x")) return <Twitter size={10} />;
-  if (s.includes("linkedin")) return <Linkedin size={10} />;
-  if (s.includes("whatsapp") || s.includes("sms") || s.includes("message")) return <MessageCircle size={10} />;
-  if (s.includes("web") || s.includes("site") || s.includes("online")) return <Globe size={10} />;
-  if (s.includes("selyst")) return <Globe size={10} />;
-  if (s.includes("referral")) return <Users size={10} />;
-  if (s.includes("eparivartan")) return <img src={favIcon} alt="eParivartan" className="w-2.5 h-2.5 object-contain" />;
-  return <Share2 size={10} />;
+  if (s.includes("facebook") || s.includes("fb") || s.includes("meta")) return <Facebook size={12} className="shrink-0" />;
+  if (s.includes("instagram") || s.includes("ig")) return <Instagram size={12} className="shrink-0" />;
+  if (s.includes("twitter") || s.includes("x")) return <Twitter size={12} className="shrink-0" />;
+  if (s.includes("linkedin")) return <Linkedin size={12} className="shrink-0" />;
+  if (s.includes("whatsapp") || s.includes("sms") || s.includes("message")) return <MessageCircle size={12} className="shrink-0" />;
+  if (s.includes("web") || s.includes("site") || s.includes("online")) return <Globe size={12} className="shrink-0" />;
+  if (s.includes("selyst")) return <Globe size={12} className="shrink-0" />;
+  if (s.includes("referral")) return <Users size={12} className="shrink-0" />;
+  if (s.includes("eparivartan")) return <img src={favIcon} alt="eParivartan" className="w-3 h-3 object-contain shrink-0" />;
+  return <Share2 size={12} className="shrink-0" />;
 };
 
 const EnquiryList = ({
@@ -90,7 +91,8 @@ const EnquiryList = ({
   onHold,
   onRestore,
   onDelete,
-  onDeleteAll,
+  onDeleteSelected,
+  onRestoreSelected,
   onUpdate,
   onAdd,
   onEdit,
@@ -109,7 +111,7 @@ const EnquiryList = ({
         bottom: `${window.innerHeight - rect.top + 8}px`,
         left: `${rect.left}px`,
         width: `${rect.width}px`,
-        zIndex: 9999,
+        zIndex: 100001,
       });
     }
   }, [isModelDropdownOpen]);
@@ -154,7 +156,33 @@ const EnquiryList = ({
   const [endDate, setEndDate] = useState("");
   const [sourceFilter, setSourceFilter] = useState("All");
   const [isFilterSourceDropdownOpen, setIsFilterSourceDropdownOpen] = useState(false);
+  const [sortBy, setSortBy] = useState("newest");
+  const [isFilterSortDropdownOpen, setIsFilterSortDropdownOpen] = useState(false);
+  const filterServiceTypeRef = useRef(null);
+  const filterSourceRef = useRef(null);
+  const filterSortRef = useRef(null);
+  const [filterServiceTypeStyle, setFilterServiceTypeStyle] = useState({});
+  const [filterSourceStyle, setFilterSourceStyle] = useState({});
+  const [filterSortStyle, setFilterSortStyle] = useState({});
   const [isFilterPopupOpen, setIsFilterPopupOpen] = useState(false);
+
+  const computePortalDropdownStyle = (el) => {
+    if (!el) return {};
+    const rect = el.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - 16;
+    const spaceAbove = rect.top - 16;
+    const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+    return {
+      position: "fixed",
+      left: `${rect.left}px`,
+      width: `${rect.width}px`,
+      zIndex: 100001,
+      ...(openUp
+        ? { bottom: `${window.innerHeight - rect.top + 8}px`, maxHeight: `${Math.min(280, spaceAbove)}px` }
+        : { top: `${rect.bottom + 8}px`, maxHeight: `${Math.min(280, spaceBelow)}px` }),
+    };
+  };
+
   const filterButtonRef = useRef(null);
   const filterPopupRef = useRef(null);
   const [filterPopupStyle, setFilterPopupStyle] = useState({});
@@ -255,7 +283,11 @@ const EnquiryList = ({
     website: "",
     source: "",
     message: "",
+    status: "",
+    holdReason: "",
   });
+  const [isEditingHoldReason, setIsEditingHoldReason] = useState(false);
+  const [editedHoldReason, setEditedHoldReason] = useState("");
   const [isEditSourceDropdownOpen, setIsEditSourceDropdownOpen] = useState(false);
   const [isEditServiceTypeDropdownOpen, setIsEditServiceTypeDropdownOpen] = useState(false);
   const [isEnquiryStatusDropdownOpen, setIsEnquiryStatusDropdownOpen] =
@@ -263,6 +295,38 @@ const EnquiryList = ({
   const [isSourceDropdownOpen, setIsSourceDropdownOpen] = useState(false);
   const [isServiceTypeDropdownOpen, setIsServiceTypeDropdownOpen] = useState(false);
   const [isFilterServiceTypeDropdownOpen, setIsFilterServiceTypeDropdownOpen] = useState(false);
+
+  useEffect(() => {
+    if (isFilterServiceTypeDropdownOpen && filterServiceTypeRef.current) {
+      setFilterServiceTypeStyle(computePortalDropdownStyle(filterServiceTypeRef.current));
+    }
+  }, [isFilterServiceTypeDropdownOpen]);
+
+  useEffect(() => {
+    if (isFilterSourceDropdownOpen && filterSourceRef.current) {
+      setFilterSourceStyle(computePortalDropdownStyle(filterSourceRef.current));
+    }
+  }, [isFilterSourceDropdownOpen]);
+
+  useEffect(() => {
+    if (isFilterSortDropdownOpen && filterSortRef.current) {
+      const rect = filterSortRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const width = Math.max(rect.width, 210);
+      const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16));
+      setFilterSortStyle({
+        position: "fixed",
+        left: `${left}px`,
+        width: `${width}px`,
+        zIndex: 100001,
+        ...(openUp
+          ? { bottom: `${window.innerHeight - rect.top + 8}px`, maxHeight: `${Math.min(280, spaceAbove)}px` }
+          : { top: `${rect.bottom + 8}px`, maxHeight: `${Math.min(280, spaceBelow)}px` }),
+      });
+    }
+  }, [isFilterSortDropdownOpen]);
   const [serviceTypeFilter, setServiceTypeFilter] = useState("All");
   const [holdModalOpen, setHoldModalOpen] = useState(false);
   const [holdReason, setHoldReason] = useState("");
@@ -275,7 +339,8 @@ const EnquiryList = ({
     source: "",
     message: "",
   });
-  const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
+  const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Lock scroll when any modal is open
@@ -283,11 +348,15 @@ const EnquiryList = ({
     leadModalOpen ||
     holdModalOpen ||
     showSimulateForm ||
-    showDeleteAllModal ||
+    showBulkDeleteModal ||
     showEditForm ||
     showDetailsModal ||
     isFilterPopupOpen
   );
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [activeTab]);
 
   // Auto-select default model for AI Analysis
   useEffect(() => {
@@ -495,6 +564,18 @@ const EnquiryList = ({
     }
 
     return true;
+  }).sort((a, b) => {
+    if (sortBy === "oldest") {
+      return new Date(a.date) - new Date(b.date);
+    }
+    if (sortBy === "name_asc") {
+      return (a.name || "").localeCompare(b.name || "");
+    }
+    if (sortBy === "name_desc") {
+      return (b.name || "").localeCompare(a.name || "");
+    }
+    // default: newest
+    return new Date(b.date) - new Date(a.date);
   });
 
   const totalPages = Math.ceil(filteredEnquiries.length / RECORDS_PER_PAGE);
@@ -694,6 +775,8 @@ const EnquiryList = ({
       website: enquiry.website || "",
       source: enquiry.source || "",
       message: enquiry.message || "",
+      status: enquiry.status || "",
+      holdReason: enquiry.holdReason || enquiry.remarks || "",
     });
     setShowEditForm(true);
   };
@@ -704,9 +787,13 @@ const EnquiryList = ({
     const cleanedEditData = {
       ...editFormData,
       email: (editFormData.email || "").trim(),
+      holdReason:
+        editFormData.status === "hold"
+          ? (editFormData.holdReason || "").trim()
+          : undefined,
     };
 
-    const isValid = validateForm(cleanedEditData, {
+    const validationRules = {
       name: {
         required: true,
         minLength: 2,
@@ -728,7 +815,16 @@ const EnquiryList = ({
         errorMessage: "Phone Number must be at least 10 digits.",
       },
       message: { required: true, label: "Note / Requirement Briefing" },
-    });
+    };
+
+    if (cleanedEditData.status === "hold") {
+      validationRules.holdReason = {
+        required: true,
+        label: "Hold Reason",
+      };
+    }
+
+    const isValid = validateForm(cleanedEditData, validationRules);
 
     if (!isValid) return;
 
@@ -746,10 +842,39 @@ const EnquiryList = ({
     }
   };
 
-  const totalEnquiriesCount = enquiries.filter(e => e.status !== "dismissed" && e.status !== "irrelevant").length;
+  const handleSaveDetailsHoldReason = async () => {
+    if (!selectedEnquiry) return;
+    const trimmedReason = editedHoldReason.trim();
+    if (!trimmedReason) {
+      toast.error("Hold Reason cannot be empty.");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const success = await onEdit({
+        ...selectedEnquiry,
+        holdReason: trimmedReason,
+      });
+      if (success) {
+        setSelectedEnquiry((prev) =>
+          prev
+            ? { ...prev, holdReason: trimmedReason, remarks: trimmedReason }
+            : prev
+        );
+        setIsEditingHoldReason(false);
+      }
+    } catch (err) {
+      console.error("Update Hold Reason Failed:", err);
+      toast.error("Failed to update hold reason.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const inboxCount = enquiries.filter(e => e.status === "new" || e.status === "read").length;
   const holdCount = enquiries.filter(e => e.status === "hold").length;
   const convertedCount = enquiries.filter(e => e.status === "converted").length;
+  const dismissedCount = enquiries.filter(e => e.status === "dismissed").length;
 
   return (
     <div className="w-full relative">
@@ -765,18 +890,9 @@ const EnquiryList = ({
             </p>
           </div>
           <div className="w-full lg:w-auto flex flex-col sm:flex-row items-center gap-3">
-            {activeTab === "dismissed" && totalInTabCount > 0 && (
-              <button
-                onClick={() => setShowDeleteAllModal(true)}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#FFF1F2] text-[#F43F5E] border border-[#FFE4E6] rounded-2xl hover:bg-[#FFE4E6] transition-all text-[13px] font-bold tracking-wider shadow-sm active:scale-95 group"
-              >
-                <Trash2 size={16} strokeWidth={2.5} className="group-hover:scale-110 transition-transform" />
-                Clear All
-              </button>
-            )}
             <button
               onClick={() => setShowSimulateForm(true)}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#18254D] text-white rounded-2xl hover:bg-slate-800 transition-all text-[13px] font-bold tracking-wider shadow-lg active:scale-95 group"
+              className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#18254D] text-white rounded-[10px] hover:bg-slate-800 transition-all text-[13px] font-bold tracking-wider shadow-lg active:scale-95 group"
             >
               <Plus size={16} strokeWidth={2.5} className="group-hover:rotate-90 transition-transform" />
               New Enquiry
@@ -786,20 +902,8 @@ const EnquiryList = ({
 
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {/* Total Card */}
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
-            <div className="flex items-center gap-2 sm:gap-4">
-              <div className="p-2 sm:p-3 rounded-full bg-slate-100 text-slate-500 shrink-0">
-                <Inbox className="w-5 h-5 sm:w-6 sm:h-6" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">Total Active</h3>
-                <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1">{totalEnquiriesCount}</p>
-              </div>
-            </div>
-          </div>
           {/* Inbox Card */}
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0">
                 <Mail className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -811,7 +915,7 @@ const EnquiryList = ({
             </div>
           </div>
           {/* On Hold Card */}
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-amber-50 text-amber-500 shrink-0">
                 <PauseCircle className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -823,7 +927,7 @@ const EnquiryList = ({
             </div>
           </div>
           {/* Converted Card */}
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-green-50 text-green-500 shrink-0">
                 <CheckCircle className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -831,6 +935,18 @@ const EnquiryList = ({
               <div className="min-w-0">
                 <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">Converted</h3>
                 <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1">{convertedCount}</p>
+              </div>
+            </div>
+          </div>
+          {/* Dismissed Card */}
+          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+            <div className="flex items-center gap-2 sm:gap-4">
+              <div className="p-2 sm:p-3 rounded-full bg-rose-50 text-rose-500 shrink-0">
+                <UserX className="w-5 h-5 sm:w-6 sm:h-6" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">Dismissed</h3>
+                <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1">{dismissedCount}</p>
               </div>
             </div>
           </div>
@@ -854,31 +970,94 @@ const EnquiryList = ({
               />
             </div>
 
-            {/* 2. Filters Button */}
-            <div className="relative w-full md:w-auto flex-none md:ml-auto md:order-3" ref={filterButtonRef}>
-              <button
-                onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
-                className={`w-full md:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-xl text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
-                  startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All"
-                    ? "bg-indigo-50 border-indigo-500 text-indigo-600"
-                    : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
-                }`}
-              >
-                <Filter
-                  size={14}
-                  className={startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All" ? "text-indigo-600" : "text-slate-400"}
-                />
-                <span>FILTERS</span>
-                {(startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All") && (
-                  <span className="flex items-center justify-center w-5 h-5 bg-indigo-600 text-white text-[10px] font-black rounded-full ml-1 shadow-sm">
-                    {[!!startDate, !!endDate, aiAnalysisEnabled, sourceFilter !== "All", serviceTypeFilter !== "All"].filter(Boolean).length}
-                  </span>
+            {/* 2. Sort By & Filters Buttons */}
+            <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto flex-none md:ml-auto md:order-3">
+              {/* Sort By Button */}
+              <div className="relative w-full sm:w-auto flex-none" ref={filterSortRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsFilterSortDropdownOpen(!isFilterSortDropdownOpen)}
+                  className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-[10px] text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
+                    sortBy !== "newest"
+                      ? "bg-indigo-50 border-indigo-500 text-indigo-600"
+                      : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
+                  }`}
+                >
+                  <ArrowUpDown
+                    size={14}
+                    className={sortBy !== "newest" ? "text-indigo-600" : "text-slate-400"}
+                  />
+                  <span>SORT BY</span>
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform duration-300 ${isFilterSortDropdownOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {isFilterSortDropdownOpen && createPortal(
+                  <>
+                    <div className="fixed inset-0 z-[100000]" onClick={() => setIsFilterSortDropdownOpen(false)} />
+                    <div
+                      className="bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-pop"
+                      style={filterSortStyle}
+                    >
+                      <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 shrink-0">
+                        <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Sort Enquiries</p>
+                      </div>
+                      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
+                        {[
+                          { value: "newest", label: "Newest First" },
+                          { value: "oldest", label: "Oldest First" },
+                          { value: "name_asc", label: "Name (A–Z)" },
+                          { value: "name_desc", label: "Name (Z–A)" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setSortBy(opt.value);
+                              setIsFilterSortDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-xs font-semibold tracking-wider transition-all rounded-xl flex items-center justify-between ${sortBy === opt.value ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <ArrowUpDown size={12} className="shrink-0 text-slate-400" />
+                              <span>{opt.label}</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>,
+                  document.body
                 )}
-                <ChevronDown
-                  size={14}
-                  className={`transition-transform duration-300 ${isFilterPopupOpen ? "rotate-180" : ""}`}
-                />
-              </button>
+              </div>
+
+              {/* Filters Button */}
+              <div className="relative w-full sm:w-auto flex-none" ref={filterButtonRef}>
+                <button
+                  onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
+                  className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-[10px] text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
+                    startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All"
+                      ? "bg-indigo-50 border-indigo-500 text-indigo-600"
+                      : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
+                  }`}
+                >
+                  <Filter
+                    size={14}
+                    className={startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All" ? "text-indigo-600" : "text-slate-400"}
+                  />
+                  <span>FILTERS</span>
+                  {(startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All") && (
+                    <span className="flex items-center justify-center w-5 h-5 bg-indigo-600 text-white text-[10px] font-black rounded-full ml-1 shadow-sm">
+                      {[!!startDate, !!endDate, aiAnalysisEnabled, sourceFilter !== "All", serviceTypeFilter !== "All"].filter(Boolean).length}
+                    </span>
+                  )}
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform duration-300 ${isFilterPopupOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
 
               {/* Filters Popup - Portaled */}
               {isFilterPopupOpen &&
@@ -1054,7 +1233,7 @@ const EnquiryList = ({
                             <label className="text-[10px] font-black text-slate-400 tracking-wider uppercase ml-1 flex items-center gap-1.5">
                               <Layers size={12} /> Service Type
                             </label>
-                            <div className="relative">
+                            <div className="relative" ref={filterServiceTypeRef}>
                               <button
                                 type="button"
                                 onClick={() => setIsFilterServiceTypeDropdownOpen(!isFilterServiceTypeDropdownOpen)}
@@ -1066,14 +1245,17 @@ const EnquiryList = ({
                                 <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform duration-200 ${isFilterServiceTypeDropdownOpen ? "rotate-180" : ""}`} />
                               </button>
 
-                              {isFilterServiceTypeDropdownOpen && (
+                              {isFilterServiceTypeDropdownOpen && createPortal(
                                 <>
                                   <div className="fixed inset-0 z-[100000]" onClick={() => setIsFilterServiceTypeDropdownOpen(false)} />
-                                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[100001] animate-pop origin-top">
-                                    <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
+                                  <div
+                                    className="bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-pop"
+                                    style={filterServiceTypeStyle}
+                                  >
+                                    <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 shrink-0">
                                       <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Service Type</p>
                                     </div>
-                                    <div className="max-h-[200px] overflow-y-auto custom-scrollbar p-1.5">
+                                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
                                       {["All", ...SERVICE_TYPES].map((st) => (
                                         <button
                                           key={st}
@@ -1092,7 +1274,8 @@ const EnquiryList = ({
                                       ))}
                                     </div>
                                   </div>
-                                </>
+                                </>,
+                                document.body
                               )}
                             </div>
                           </div>
@@ -1102,7 +1285,7 @@ const EnquiryList = ({
                             <label className="text-[10px] font-black text-slate-400 tracking-wider uppercase ml-1 flex items-center gap-1.5">
                               <Share2 size={12} /> Source
                             </label>
-                            <div className="relative">
+                            <div className="relative" ref={filterSourceRef}>
                               <button
                                 type="button"
                                 onClick={() => setIsFilterSourceDropdownOpen(!isFilterSourceDropdownOpen)}
@@ -1114,14 +1297,17 @@ const EnquiryList = ({
                                 <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${isFilterSourceDropdownOpen ? "rotate-180" : ""}`} />
                               </button>
 
-                              {isFilterSourceDropdownOpen && (
+                              {isFilterSourceDropdownOpen && createPortal(
                                 <>
                                   <div className="fixed inset-0 z-[100000]" onClick={() => setIsFilterSourceDropdownOpen(false)} />
-                                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[100001] animate-pop origin-top">
-                                    <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
+                                  <div
+                                    className="bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-pop"
+                                    style={filterSourceStyle}
+                                  >
+                                    <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 shrink-0">
                                       <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Source</p>
                                     </div>
-                                    <div className="max-h-[200px] overflow-y-auto custom-scrollbar p-1.5">
+                                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
                                       {["All", "Meta Ad (Insta/FB)", "LinkedIn", "Referral", "Selyst", "eParivartan"].map((src) => (
                                         <button
                                           key={src}
@@ -1140,7 +1326,8 @@ const EnquiryList = ({
                                       ))}
                                     </div>
                                   </div>
-                                </>
+                                </>,
+                                document.body
                               )}
                             </div>
                           </div>
@@ -1171,6 +1358,7 @@ const EnquiryList = ({
                   </>,
                   document.body
                 )}
+              </div>
             </div>
 
             {/* Analysis Progress / Stats (Inbox only) */}
@@ -1202,19 +1390,55 @@ const EnquiryList = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] pb-2 pt-2">
-          <button onClick={() => setActiveTab("new")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeTab === "new" ? "bg-[#EFF6FF] text-[#2563EB] border-[#3B82F6] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
-            Inbox
-          </button>
-          <button onClick={() => setActiveTab("hold")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeTab === "hold" ? "bg-[#FFF7ED] text-[#C2410C] border-[#F97316] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
-            On Hold
-          </button>
-          <button onClick={() => setActiveTab("converted")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeTab === "converted" ? "bg-[#F0FDF4] text-[#15803D] border-[#16A34A] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
-            Converted
-          </button>
-          <button onClick={() => setActiveTab("dismissed")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeTab === "dismissed" ? "bg-[#FFF1F2] text-[#BE123C] border-[#F43F5E] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
-            Dismissed
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 pt-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            <button onClick={() => setActiveTab("new")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeTab === "new" ? "bg-[#EFF6FF] text-[#2563EB] border-[#3B82F6] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
+              Inbox
+            </button>
+            <button onClick={() => setActiveTab("hold")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeTab === "hold" ? "bg-[#FFF7ED] text-[#C2410C] border-[#F97316] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
+              On Hold
+            </button>
+            <button onClick={() => setActiveTab("converted")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeTab === "converted" ? "bg-[#F0FDF4] text-[#15803D] border-[#16A34A] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
+              Converted
+            </button>
+            <button onClick={() => setActiveTab("dismissed")} className={`px-4 py-2 sm:px-5 sm:py-2 rounded-full text-[12px] sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer border whitespace-nowrap flex-shrink-0 ${activeTab === "dismissed" ? "bg-[#FFF1F2] text-[#BE123C] border-[#F43F5E] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}>
+              Dismissed
+            </button>
+          </div>
+          {activeTab === "dismissed" && selectedIds.length > 0 && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={async () => {
+                  const idsToRestore = [...selectedIds];
+                  setSelectedIds([]);
+                  if (onRestoreSelected) {
+                    await onRestoreSelected(idsToRestore);
+                  } else if (onRestore) {
+                    await Promise.all(idsToRestore.map((id) => onRestore(id)));
+                  }
+                }}
+                aria-label={`Restore ${selectedIds.length} selected enquiries`}
+                className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"
+              >
+                <RefreshCcw size={16} />
+                <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                  Restore ({selectedIds.length})
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowBulkDeleteModal(true)}
+                aria-label={`Delete ${selectedIds.length} selected enquiries`}
+                className="w-[34px] h-[34px] flex items-center justify-center bg-red-50 text-red-600 border border-red-200 rounded-[10px] hover:bg-red-100 transition-all active:scale-90 shadow-sm relative group/btn"
+              >
+                <Trash2 size={16} />
+                <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                  Delete ({selectedIds.length})
+                </div>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Desktop Table View */}
@@ -1223,10 +1447,32 @@ const EnquiryList = ({
             <table className="w-full text-left border-separate border-spacing-y-2">
               <thead className="bg-slate-50/50">
                 <tr>
+                  {activeTab === "dismissed" && (
+                    <th className="pb-3 pt-3 pl-4 pr-2 border-y border-slate-100 first:border-l first:rounded-l-xl w-[40px]">
+                      <input
+                        type="checkbox"
+                        checked={
+                          paginatedEnquiries.length > 0 &&
+                          paginatedEnquiries.every((e) => selectedIds.includes(e.id))
+                        }
+                        onChange={() => {
+                          const pageIds = paginatedEnquiries.map((e) => e.id);
+                          const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+                          if (allSelected) {
+                            setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+                          } else {
+                            setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+                          }
+                        }}
+                        aria-label="Select all dismissed enquiries on this page"
+                        className="w-4 h-4 rounded border-slate-300 text-[#18254D] focus:ring-[#18254D]/20 cursor-pointer accent-[#18254D]"
+                      />
+                    </th>
+                  )}
                   <th className="pb-3 pt-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 first:border-l first:rounded-l-xl last:border-r last:rounded-r-xl w-[15%]">Enquiry Info</th>
                   <th className="pb-3 pt-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 w-[20%]">Contact Details</th>
-                  <th className="pb-3 pt-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 w-[25%]">Message</th>
-                  <th className="pb-3 pt-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 w-[10%]">Source</th>
+                  <th className="pb-3 pt-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 w-[21%]">Message</th>
+                  <th className="pb-3 pt-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 w-[14%]">Source</th>
                   <th className="pb-3 pt-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 w-[15%]">Created By</th>
                   <th className="pb-3 pt-3 px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 last:border-r last:rounded-r-xl w-[15%] text-right">Actions</th>
                 </tr>
@@ -1234,6 +1480,26 @@ const EnquiryList = ({
               <tbody>
                 {paginatedEnquiries.map((enquiry) => (
                   <tr key={enquiry.id} onClick={() => { setSelectedEnquiry(enquiry); setShowDetailsModal(true); }} className="group bg-white hover:bg-slate-50/50 transition-colors shadow-sm border border-slate-100 rounded-xl hover:shadow-md cursor-pointer">
+                    {activeTab === "dismissed" && (
+                      <td
+                        className="py-4 pl-4 pr-2 border-y border-slate-100 first:border-l first:rounded-l-xl w-[40px]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(enquiry.id)}
+                          onChange={() =>
+                            setSelectedIds((prev) =>
+                              prev.includes(enquiry.id)
+                                ? prev.filter((id) => id !== enquiry.id)
+                                : [...prev, enquiry.id]
+                            )
+                          }
+                          aria-label={`Select ${enquiry.name}`}
+                          className="w-4 h-4 rounded border-slate-300 text-[#18254D] focus:ring-[#18254D]/20 cursor-pointer accent-[#18254D]"
+                        />
+                      </td>
+                    )}
                     <td className="p-4 border-y border-slate-100 first:border-l first:rounded-l-xl">
                       <div className="flex items-center gap-3">
                         <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center font-bold text-base border shadow-sm ${
@@ -1272,7 +1538,7 @@ const EnquiryList = ({
                     <td className="p-4 border-y border-slate-100">
                       <div className="flex flex-col min-w-0 items-start">
                         {enquiry.source ? (
-                          <span className="text-[10px] font-bold text-[#18254D] bg-slate-100 px-2 py-1 rounded-md uppercase flex items-center gap-1 w-fit">{getSourceIcon(enquiry.source)} {enquiry.source}</span>
+                          <span className="text-[10px] font-bold text-[#18254D] bg-slate-100 px-2.5 py-1 rounded-md uppercase inline-flex items-center gap-1.5 w-fit whitespace-nowrap">{getSourceIcon(enquiry.source)} <span>{enquiry.source}</span></span>
                         ) : (
                           <span className="text-[10px] font-medium text-slate-400 px-2 py-1">N/A</span>
                         )}
@@ -1314,12 +1580,21 @@ const EnquiryList = ({
                           </>
                         ) : activeTab === "hold" ? (
                           <>
+                            <button onClick={(e) => { e.stopPropagation(); openLeadModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-[10px] hover:bg-indigo-100 transition-all active:scale-90 shadow-sm relative group/btn"><CheckCircle size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Add to Lead</div></button>
                             <button onClick={(e) => { e.stopPropagation(); onRestore(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"><RefreshCcw size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Restore</div></button>
                             <button onClick={(e) => { e.stopPropagation(); onDismiss(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-rose-50 text-rose-600 border border-rose-100 rounded-[10px] hover:bg-rose-100 transition-all active:scale-90 shadow-sm relative group/btn"><UserX size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Dismiss</div></button>
                             <button onClick={(e) => { e.stopPropagation(); openEditModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-slate-50 text-slate-600 border border-slate-200 rounded-[10px] hover:bg-slate-100 transition-all active:scale-90 shadow-sm relative group/btn"><Pencil size={16} /><div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Edit</div></button>
                           </>
+                        ) : activeTab === "converted" ? (
+                          <>
+                            <button onClick={(e) => { e.stopPropagation(); openHoldModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-amber-50 text-amber-600 border border-amber-100 rounded-[10px] hover:bg-amber-100 transition-all active:scale-90 shadow-sm relative group/btn"><PauseCircle size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Hold</div></button>
+                            <button onClick={(e) => { e.stopPropagation(); onRestore(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"><RefreshCcw size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Restore</div></button>
+                            <button onClick={(e) => { e.stopPropagation(); openEditModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-slate-50 text-slate-600 border border-slate-200 rounded-[10px] hover:bg-slate-100 transition-all active:scale-90 shadow-sm relative group/btn"><Pencil size={16} /><div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Edit</div></button>
+                          </>
                         ) : (
                           <>
+                            <button onClick={(e) => { e.stopPropagation(); openLeadModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-[10px] hover:bg-indigo-100 transition-all active:scale-90 shadow-sm relative group/btn"><CheckCircle size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Add to Lead</div></button>
+                            <button onClick={(e) => { e.stopPropagation(); openHoldModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-amber-50 text-amber-600 border border-amber-100 rounded-[10px] hover:bg-amber-100 transition-all active:scale-90 shadow-sm relative group/btn"><PauseCircle size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Hold</div></button>
                             <button onClick={(e) => { e.stopPropagation(); onRestore(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"><RefreshCcw size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Restore</div></button>
                             <button onClick={(e) => { e.stopPropagation(); onDelete(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-red-50 text-red-600 border border-red-200 rounded-[10px] hover:bg-red-100 transition-all active:scale-90 shadow-sm relative group/btn"><Trash2 size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Delete</div></button>
                             <button onClick={(e) => { e.stopPropagation(); openEditModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-slate-50 text-slate-600 border border-slate-200 rounded-[10px] hover:bg-slate-100 transition-all active:scale-90 shadow-sm relative group/btn"><Pencil size={16} /><div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Edit</div></button>
@@ -1331,7 +1606,7 @@ const EnquiryList = ({
                 ))}
                 {paginatedEnquiries.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-10 py-32 text-center">
+                    <td colSpan={activeTab === "dismissed" ? 7 : 6} className="px-10 py-32 text-center">
                       <div className="text-slate-300 p-4 rounded-xl mb-4 flex items-center justify-center mx-auto">
                         <Inbox size={32} strokeWidth={1.5} />
                       </div>
@@ -1346,10 +1621,60 @@ const EnquiryList = ({
 
         {/* Mobile Card List View */}
         <div className="lg:hidden grid grid-cols-1 gap-4">
+          {activeTab === "dismissed" && paginatedEnquiries.length > 0 && (
+            <div className="flex items-center justify-between bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-sm">
+              <label className="flex items-center gap-2.5 text-xs font-bold text-[#18254D] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={
+                    paginatedEnquiries.length > 0 &&
+                    paginatedEnquiries.every((e) => selectedIds.includes(e.id))
+                  }
+                  onChange={() => {
+                    const pageIds = paginatedEnquiries.map((e) => e.id);
+                    const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+                    if (allSelected) {
+                      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+                    } else {
+                      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+                    }
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#18254D] focus:ring-[#18254D]/20 cursor-pointer accent-[#18254D]"
+                />
+                <span>Select All ({paginatedEnquiries.length})</span>
+              </label>
+              {selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="text-[11px] font-bold text-slate-500 hover:text-slate-700"
+                >
+                  Clear ({selectedIds.length})
+                </button>
+              )}
+            </div>
+          )}
           {paginatedEnquiries.map((enquiry) => (
-            <div key={enquiry.id} onClick={() => { setSelectedEnquiry(enquiry); setShowDetailsModal(true); }} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer">
+            <div key={enquiry.id} onClick={() => { setSelectedEnquiry(enquiry); setShowDetailsModal(true); }} className="bg-white p-4 rounded-[10px] border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
+                  {activeTab === "dismissed" && (
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(enquiry.id)}
+                        onChange={() =>
+                          setSelectedIds((prev) =>
+                            prev.includes(enquiry.id)
+                              ? prev.filter((id) => id !== enquiry.id)
+                              : [...prev, enquiry.id]
+                          )
+                        }
+                        aria-label={`Select ${enquiry.name}`}
+                        className="w-4 h-4 rounded border-slate-300 text-[#18254D] focus:ring-[#18254D]/20 cursor-pointer accent-[#18254D]"
+                      />
+                    </div>
+                  )}
                   <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center font-bold text-lg border-2 border-slate-50 shadow-md ${
                     activeTab === "hold" ? "bg-[#FFF7ED] text-[#F97316] border-[#FFEDD5]" :
                     activeTab === "converted" ? "bg-[#F0FDF4] text-[#16A34A] border-[#DCFCE7]" :
@@ -1404,7 +1729,7 @@ const EnquiryList = ({
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 mb-4">
                 <p className="text-xs text-[#18254D]/80 font-medium italic line-clamp-3 mb-2">"{enquiry.message}"</p>
                 {enquiry.source ? (
-                  <span className="text-[10px] font-bold text-[#18254D] bg-white px-2 py-1 rounded-md uppercase flex items-center gap-1 w-fit border border-slate-200 shadow-sm">{getSourceIcon(enquiry.source)} {enquiry.source}</span>
+                  <span className="text-[10px] font-bold text-[#18254D] bg-white px-2.5 py-1 rounded-md uppercase inline-flex items-center gap-1.5 w-fit whitespace-nowrap border border-slate-200 shadow-sm">{getSourceIcon(enquiry.source)} <span>{enquiry.source}</span></span>
                 ) : (
                   <span className="text-[10px] font-medium text-slate-400 px-2 py-1">Source: N/A</span>
                 )}
@@ -1425,12 +1750,21 @@ const EnquiryList = ({
                   </>
                 ) : activeTab === "hold" ? (
                   <>
+                    <button onClick={(e) => { e.stopPropagation(); openLeadModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-[10px] hover:bg-indigo-100 transition-all active:scale-90 shadow-sm relative group/btn"><CheckCircle size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Add to Lead</div></button>
                     <button onClick={(e) => { e.stopPropagation(); onRestore(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"><RefreshCcw size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Restore</div></button>
                     <button onClick={(e) => { e.stopPropagation(); onDismiss(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-rose-50 text-rose-600 border border-rose-100 rounded-[10px] hover:bg-rose-100 transition-all active:scale-90 shadow-sm relative group/btn"><UserX size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Dismiss</div></button>
                     <button onClick={(e) => { e.stopPropagation(); openEditModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-slate-50 text-slate-600 border border-slate-200 rounded-[10px] hover:bg-slate-100 transition-all active:scale-90 shadow-sm relative group/btn"><Pencil size={16} /><div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Edit</div></button>
                   </>
+                ) : activeTab === "converted" ? (
+                  <>
+                    <button onClick={(e) => { e.stopPropagation(); openHoldModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-amber-50 text-amber-600 border border-amber-100 rounded-[10px] hover:bg-amber-100 transition-all active:scale-90 shadow-sm relative group/btn"><PauseCircle size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Hold</div></button>
+                    <button onClick={(e) => { e.stopPropagation(); onRestore(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"><RefreshCcw size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Restore</div></button>
+                    <button onClick={(e) => { e.stopPropagation(); openEditModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-slate-50 text-slate-600 border border-slate-200 rounded-[10px] hover:bg-slate-100 transition-all active:scale-90 shadow-sm relative group/btn"><Pencil size={16} /><div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Edit</div></button>
+                  </>
                 ) : (
                   <>
+                    <button onClick={(e) => { e.stopPropagation(); openLeadModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-[10px] hover:bg-indigo-100 transition-all active:scale-90 shadow-sm relative group/btn"><CheckCircle size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Add to Lead</div></button>
+                    <button onClick={(e) => { e.stopPropagation(); openHoldModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-amber-50 text-amber-600 border border-amber-100 rounded-[10px] hover:bg-amber-100 transition-all active:scale-90 shadow-sm relative group/btn"><PauseCircle size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Hold</div></button>
                     <button onClick={(e) => { e.stopPropagation(); onRestore(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"><RefreshCcw size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Restore</div></button>
                     <button onClick={(e) => { e.stopPropagation(); onDelete(enquiry.id); }} className="w-[34px] h-[34px] flex items-center justify-center bg-red-50 text-red-600 border border-red-200 rounded-[10px] hover:bg-red-100 transition-all active:scale-90 shadow-sm relative group/btn"><Trash2 size={16} /><div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Delete Permanently</div></button>
                     <button onClick={(e) => { e.stopPropagation(); openEditModal(enquiry); }} className="w-[34px] h-[34px] flex items-center justify-center bg-slate-50 text-slate-600 border border-slate-200 rounded-[10px] hover:bg-slate-100 transition-all active:scale-90 shadow-sm relative group/btn"><Pencil size={16} /><div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Edit</div></button>
@@ -2067,6 +2401,23 @@ const EnquiryList = ({
                       }
                     />
                   </div>
+                  {editFormData.status === "hold" && (
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-bold text-orange-500 tracking-wider uppercase ml-1">
+                        Hold Reason <span className="text-rose-500">*</span>
+                      </label>
+                      <textarea
+                        required
+                        rows={3}
+                        className="w-full px-4 py-2.5 bg-orange-50/50 border border-orange-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-orange-400 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all duration-200 resize-none animate-pop"
+                        placeholder="Enter reason for holding this enquiry..."
+                        value={editFormData.holdReason}
+                        onChange={(e) =>
+                          setEditFormData({ ...editFormData, holdReason: e.target.value })
+                        }
+                      />
+                    </div>
+                  )}
                 </div>
                 <div className="pt-2">
                   <button
@@ -2103,7 +2454,7 @@ const EnquiryList = ({
         <div className="fixed inset-0 z-[999999] flex items-center justify-center p-4 sm:p-6">
           <div
             className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm animate-fade-in"
-            onClick={() => { setShowDetailsModal(false); setSelectedEnquiry(null); }}
+            onClick={() => { setShowDetailsModal(false); setSelectedEnquiry(null); setIsEditingHoldReason(false); }}
           />
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden relative z-10 animate-fade-in-up flex flex-col max-h-[90vh]">
             <div className="flex items-center justify-between p-5 sm:p-6 border-b border-slate-100 bg-slate-50/50">
@@ -2119,7 +2470,7 @@ const EnquiryList = ({
                 </div>
               </div>
               <button
-                onClick={() => { setShowDetailsModal(false); setSelectedEnquiry(null); }}
+                onClick={() => { setShowDetailsModal(false); setSelectedEnquiry(null); setIsEditingHoldReason(false); }}
                 className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-all"
               >
                 <X size={20} strokeWidth={2.5} />
@@ -2235,10 +2586,66 @@ const EnquiryList = ({
                 </p>
               </div>
 
-              {(selectedEnquiry.status === "hold" || selectedEnquiry.status === "dismissed") && selectedEnquiry.holdReason && (
+              {(selectedEnquiry.status === "hold" || (selectedEnquiry.status === "dismissed" && selectedEnquiry.holdReason)) && (
                 <div className="bg-orange-50 p-4 rounded-2xl border border-orange-100">
-                  <p className="text-[10px] font-black tracking-widest text-orange-400 uppercase mb-2 flex items-center gap-1.5"><AlertTriangle size={12} /> Reason</p>
-                  <p className="text-sm font-semibold text-orange-700">{selectedEnquiry.holdReason}</p>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <p className="text-[10px] font-black tracking-widest text-orange-400 uppercase flex items-center gap-1.5">
+                      <AlertTriangle size={12} /> Reason
+                    </p>
+                    {selectedEnquiry.status === "hold" && !isEditingHoldReason && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditedHoldReason(selectedEnquiry.holdReason || selectedEnquiry.remarks || "");
+                          setIsEditingHoldReason(true);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-orange-700 bg-orange-100/80 hover:bg-orange-200/80 transition-colors"
+                      >
+                        <Pencil size={11} />
+                        <span>Edit</span>
+                      </button>
+                    )}
+                  </div>
+                  {selectedEnquiry.status === "hold" && isEditingHoldReason ? (
+                    <div className="space-y-3">
+                      <textarea
+                        rows={3}
+                        className="w-full px-3.5 py-2.5 bg-white border border-orange-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-500/10 outline-none transition-all resize-none"
+                        placeholder="Enter hold reason..."
+                        value={editedHoldReason}
+                        onChange={(e) => setEditedHoldReason(e.target.value)}
+                      />
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingHoldReason(false)}
+                          disabled={isSubmitting}
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSaveDetailsHoldReason}
+                          disabled={!editedHoldReason.trim() || isSubmitting}
+                          className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#18254D] hover:bg-slate-800 transition-colors flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {isSubmitting ? (
+                            <>
+                              <Loader2 size={12} className="animate-spin" />
+                              <span>Saving...</span>
+                            </>
+                          ) : (
+                            <span>Save</span>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm font-semibold text-orange-700 whitespace-pre-wrap">
+                      {selectedEnquiry.holdReason || "N/A"}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -2605,10 +3012,10 @@ const EnquiryList = ({
           document.body,
         )}
 
-      {showDeleteAllModal &&
+      {showBulkDeleteModal &&
         createPortal(
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-4 overflow-y-auto">
-            <div className="absolute inset-0" onClick={() => setShowDeleteAllModal(false)} />
+            <div className="absolute inset-0" onClick={() => setShowBulkDeleteModal(false)} />
             <div className="relative z-10 bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-pop flex flex-col">
               <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 shrink-0">
                 <div className="flex items-center gap-3">
@@ -2616,11 +3023,11 @@ const EnquiryList = ({
                     <AlertTriangle size={16} />
                   </div>
                   <h3 className="text-base font-bold text-[#18254D] tracking-tight">
-                    Confirm Clear All
+                    Confirm Delete Selected
                   </h3>
                 </div>
                 <button
-                  onClick={() => setShowDeleteAllModal(false)}
+                  onClick={() => setShowBulkDeleteModal(false)}
                   className="p-1.5 hover:bg-slate-200 rounded-xl text-slate-400 transition-all"
                 >
                   <X size={18} />
@@ -2631,28 +3038,34 @@ const EnquiryList = ({
                   <p className="text-slate-600 text-sm font-semibold leading-relaxed">
                     Are you sure you want to{" "}
                     <span className="text-[#F43F5E] font-bold underline underline-offset-4">
-                      permanently delete all
+                      permanently delete {selectedIds.length} selected
                     </span>{" "}
-                    dismissed enquiries? This action cannot be undone.
+                    dismissed {selectedIds.length === 1 ? "enquiry" : "enquiries"}? This action cannot be undone.
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowDeleteAllModal(false)}
+                    onClick={() => setShowBulkDeleteModal(false)}
                     className="flex-1 h-12 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold tracking-wider hover:bg-slate-200 transition-all active:scale-[0.98] btn-animated"
                   >
                     CANCEL
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      onDeleteAll();
-                      setShowDeleteAllModal(false);
+                    onClick={async () => {
+                      const idsToDelete = [...selectedIds];
+                      setShowBulkDeleteModal(false);
+                      setSelectedIds([]);
+                      if (onDeleteSelected) {
+                        await onDeleteSelected(idsToDelete);
+                      } else if (onDelete) {
+                        await Promise.all(idsToDelete.map((id) => onDelete(id)));
+                      }
                     }}
                     className="flex-1 h-12 bg-[#F43F5E] text-white rounded-xl text-xs font-bold tracking-wider shadow-md hover:bg-[#E11D48] transition-all active:scale-[0.98] flex items-center justify-center gap-2 btn-animated"
                   >
-                    <span>DELETE ALL</span>
+                    <span>DELETE ({selectedIds.length})</span>
                     <Trash2 size={14} />
                   </button>
                 </div>
