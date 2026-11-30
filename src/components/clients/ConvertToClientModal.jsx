@@ -23,6 +23,7 @@ import {
   Code2,
 } from "lucide-react";
 import DatePicker from "../ui/DatePicker";
+import { countries } from "../../utils/countries";
 
 const ACQUISITIONS_API =
   "https://anandpohankar.com/invoicing/psmpl/apis/acquisitions.php?api_key=343d6b76fe297d2f5cabbccc0436148e57d3c234eb7514b1";
@@ -76,6 +77,8 @@ const CustomDropdown = ({
   searchable = false,
   disabled = false,
   className = "",
+  menuMinWidth = 0,
+  displayValue = "",
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -102,12 +105,15 @@ const CustomDropdown = ({
         const spaceBelow = windowHeight - rect.bottom;
         const shouldOpenUp = spaceBelow < dropdownHeight && rect.top > spaceBelow;
 
+        const menuWidth = Math.max(rect.width, menuMinWidth || 0);
+        const left = Math.max(16, Math.min(rect.left, window.innerWidth - menuWidth - 16));
+
         setPortalStyle({
           position: "fixed",
           top: shouldOpenUp ? "auto" : `${rect.bottom + 6}px`,
           bottom: shouldOpenUp ? `${windowHeight - rect.top + 6}px` : "auto",
-          left: `${rect.left}px`,
-          width: `${rect.width}px`,
+          left: `${left}px`,
+          width: `${menuWidth}px`,
           zIndex: 100005,
           transformOrigin: shouldOpenUp ? "bottom" : "top",
         });
@@ -191,12 +197,12 @@ const CustomDropdown = ({
             )}
             <span
               className={
-                displayLabel
+                displayValue || displayLabel
                   ? "text-[#18254D] truncate font-semibold"
                   : "text-slate-400 font-medium truncate"
               }
             >
-              {displayLabel || placeholder}
+              {displayValue || displayLabel || placeholder}
             </span>
           </div>
           <ChevronDown
@@ -309,6 +315,7 @@ const ConvertToClientModal = ({
 
   // Form State
   const [clientName, setClientName] = useState("");
+  const [countryCode, setCountryCode] = useState("+91");
   const [clientNumber, setClientNumber] = useState("");
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
@@ -348,12 +355,19 @@ const ConvertToClientModal = ({
           initialData.contact_person ||
           ""
       );
-      setClientNumber(
+      const rawCode = (initialData.country_code || initialData.countryCode || "").toString().trim();
+      const normalizedCode = rawCode ? (rawCode.startsWith("+") ? rawCode : `+${rawCode}`) : "+91";
+      setCountryCode(normalizedCode);
+      const rawNumber = (
         initialData.clientNumber ||
-          initialData.phone ||
-          initialData.mobile ||
-          ""
-      );
+        initialData.phone ||
+        initialData.mobile ||
+        ""
+      ).toString().trim();
+      const strippedNumber = rawNumber.startsWith(normalizedCode)
+        ? rawNumber.slice(normalizedCode.length).trim()
+        : rawNumber;
+      setClientNumber(strippedNumber);
       setEmail(initialData.email || "");
       setAddress(initialData.address || "");
       setClientOption(initialData.clientOption || "Non GST");
@@ -517,11 +531,18 @@ const ConvertToClientModal = ({
 
     setIsSubmitting(true);
     try {
+      const trimmedNumber = clientNumber.trim();
+      const formattedNumber = trimmedNumber.startsWith("+")
+        ? trimmedNumber
+        : `${countryCode} ${trimmedNumber}`;
+
       const payload = {
         name: clientName.trim(),
         clientName: clientName.trim(),
-        phone: clientNumber.trim(),
-        clientNumber: clientNumber.trim(),
+        countryCode,
+        country_code: countryCode,
+        phone: formattedNumber,
+        clientNumber: formattedNumber,
         email: email.trim(),
         address: address.trim(),
         clientOption,
@@ -620,14 +641,31 @@ const ConvertToClientModal = ({
                   <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
                     Client Number <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="e.g. +91 9876543210"
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all duration-200"
-                    value={clientNumber}
-                    onChange={(e) => setClientNumber(e.target.value)}
-                  />
+                  <div className="flex items-center gap-2">
+                    <div className="w-24 shrink-0">
+                      <CustomDropdown
+                        options={countries.map((c) => ({
+                          label: `${c.code} (${c.name})`,
+                          value: c.code,
+                        }))}
+                        value={countryCode}
+                        displayValue={countryCode}
+                        onChange={(val) => setCountryCode(val || "+91")}
+                        placeholder="+91"
+                        headerTitle="Country Code"
+                        menuMinWidth={260}
+                        searchable
+                      />
+                    </div>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="e.g. 9876543210"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all duration-200"
+                      value={clientNumber}
+                      onChange={(e) => setClientNumber(e.target.value)}
+                    />
+                  </div>
                 </div>
 
                 {/* Email */}
@@ -681,7 +719,7 @@ const ConvertToClientModal = ({
                   rows={2}
                   required
                   placeholder="Enter full address..."
-                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all duration-200 resize-none"
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all duration-200 resize-y"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                 />
@@ -869,7 +907,7 @@ const ConvertToClientModal = ({
                 <textarea
                   rows={2}
                   placeholder="Summary of project requirements..."
-                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all resize-none"
+                  className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all resize-y"
                   value={projectDescription}
                   onChange={(e) => setProjectDescription(e.target.value)}
                 />
