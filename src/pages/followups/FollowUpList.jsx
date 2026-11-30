@@ -31,6 +31,7 @@ import {
   Folder,
   AlignLeft,
   UserCheck,
+  ArrowUpDown,
 } from "lucide-react";
 import SearchableDropdown from "../../components/common/SearchableDropdown";
 import {
@@ -84,6 +85,30 @@ const FollowUpList = ({
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeFilter, setActiveFilter] = useState("All");
+  const [sortBy, setSortBy] = useState("default");
+  const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
+  const sortButtonRef = useRef(null);
+  const [sortDropdownStyle, setSortDropdownStyle] = useState({});
+
+  useEffect(() => {
+    if (isSortDropdownOpen && sortButtonRef.current) {
+      const rect = sortButtonRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const width = Math.max(rect.width, 240);
+      const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16));
+      setSortDropdownStyle({
+        position: "fixed",
+        left: `${left}px`,
+        width: `${width}px`,
+        zIndex: 100001,
+        ...(openUp
+          ? { bottom: `${window.innerHeight - rect.top + 8}px`, maxHeight: `${Math.min(280, spaceAbove)}px` }
+          : { top: `${rect.bottom + 8}px`, maxHeight: `${Math.min(280, spaceBelow)}px` }),
+      });
+    }
+  }, [isSortDropdownOpen]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const RECORDS_PER_PAGE = 10;
@@ -340,6 +365,34 @@ const FollowUpList = ({
       return true;
     })
     .sort((a, b) => {
+      if (sortBy === "due_asc") {
+        return parseLocalDate(a.dueDate).getTime() - parseLocalDate(b.dueDate).getTime();
+      }
+      if (sortBy === "due_desc") {
+        return parseLocalDate(b.dueDate).getTime() - parseLocalDate(a.dueDate).getTime();
+      }
+      if (sortBy === "priority") {
+        const pA = priorityOrder[a.priority] ?? 1;
+        const pB = priorityOrder[b.priority] ?? 1;
+        if (pA !== pB) return pA - pB;
+        return parseLocalDate(a.dueDate).getTime() - parseLocalDate(b.dueDate).getTime();
+      }
+      if (sortBy === "priority_low") {
+        const pA = priorityOrder[a.priority] ?? 1;
+        const pB = priorityOrder[b.priority] ?? 1;
+        if (pA !== pB) return pB - pA;
+        return parseLocalDate(a.dueDate).getTime() - parseLocalDate(b.dueDate).getTime();
+      }
+      if (sortBy === "title_asc") {
+        return (a.title || "").localeCompare(b.title || "");
+      }
+      if (sortBy === "client_asc") {
+        const nameA = getClientById(a.clientId, a.leadId, a.projectId, a)?.name || "";
+        const nameB = getClientById(b.clientId, b.leadId, b.projectId, b)?.name || "";
+        return nameA.localeCompare(nameB);
+      }
+
+      // default: Pending before Completed, Due Date ascending, then Priority
       const sA = (a.status || a.followup_status || "").toLowerCase();
       const sB = (b.status || b.followup_status || "").toLowerCase();
 
@@ -709,11 +762,77 @@ const FollowUpList = ({
               />
             </div>
 
-            {/* Filters Button */}
-            <div className="relative w-full md:w-auto flex-none" ref={filterButtonRef}>
-              <button
-                onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
-                className={`w-full md:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-xl text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
+            {/* Sort By & Filters Buttons */}
+            <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto flex-none shrink-0">
+              {/* Sort By Button */}
+              <div className="relative w-full sm:w-auto flex-none" ref={sortButtonRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
+                  className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-[10px] text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
+                    sortBy !== "default"
+                      ? "bg-secondary/5 border-secondary text-secondary"
+                      : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
+                  }`}
+                >
+                  <ArrowUpDown
+                    size={14}
+                    className={sortBy !== "default" ? "text-secondary" : "text-slate-400"}
+                  />
+                  <span>SORT BY</span>
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform duration-300 ${isSortDropdownOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {isSortDropdownOpen && createPortal(
+                  <>
+                    <div className="fixed inset-0 z-[100000]" onClick={() => setIsSortDropdownOpen(false)} />
+                    <div
+                      className="bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-pop"
+                      style={sortDropdownStyle}
+                    >
+                      <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 shrink-0">
+                        <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Sort Follow-Ups</p>
+                      </div>
+                      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
+                        {[
+                          { value: "default", label: "Default (Due Date & Status)" },
+                          { value: "due_asc", label: "Due Date (Earliest First)" },
+                          { value: "due_desc", label: "Due Date (Latest First)" },
+                          { value: "priority", label: "Priority (High → Low)" },
+                          { value: "priority_low", label: "Priority (Low → High)" },
+                          { value: "title_asc", label: "Title (A–Z)" },
+                          { value: "client_asc", label: "Client / Lead (A–Z)" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setSortBy(opt.value);
+                              setIsSortDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-xs font-semibold tracking-wider transition-all rounded-xl flex items-center justify-between ${sortBy === opt.value ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <ArrowUpDown size={12} className="shrink-0 text-slate-400" />
+                              <span>{opt.label}</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>,
+                  document.body
+                )}
+              </div>
+
+              {/* Filters Button */}
+              <div className="relative w-full sm:w-auto flex-none" ref={filterButtonRef}>
+                <button
+                  onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
+                  className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-[10px] text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
                   startDate || endDate || (typeFilter === "Active" && categoryFilter !== "All") || priorityFilter !== "All" || modeFilter !== "All" || statusFilter !== "All"
                     ? "bg-secondary/5 border-secondary text-secondary"
                     : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
@@ -862,6 +981,7 @@ const FollowUpList = ({
                 </>,
                   document.body,
                 )}
+              </div>
             </div>
           </div>
         </div>
