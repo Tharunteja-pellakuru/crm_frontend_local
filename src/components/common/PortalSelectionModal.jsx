@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { LayoutDashboard, Users, Receipt, Briefcase, X, ArrowRight, ArrowUpRight, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import favIcon from "../../assets/Parivartan-Leaf.png";
+import { openInvoicePortal } from "../../utils/invoicePortal";
 
 function PortalSelectionModal({ isOpen, onClose, onCancel }) {
   const [copiedField, setCopiedField] = useState(null);
@@ -56,7 +57,7 @@ function PortalSelectionModal({ isOpen, onClose, onCancel }) {
   };
 
   const handleInvoiceRedirect = () => {
-    window.open("https://invoice.eparivartan.com", "_blank");
+    openInvoicePortal();
     onClose();
   };
 

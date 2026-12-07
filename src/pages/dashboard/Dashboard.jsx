@@ -7,6 +7,7 @@ import { BASE_URL } from "../../constants/config";
 import { addToGoogleCalendar } from "../../utils/calendar";
 import { toast } from "react-hot-toast";
 import { getAuthHeaders } from "../../utils/auth";
+import { openInvoicePortal } from "../../utils/invoicePortal";
 import favIcon from "../../assets/Parivartan-Leaf.png";
 
 
@@ -715,7 +716,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
                       <button 
                         onClick={() => {
                           setShowAppSwitcher(false);
-                          window.open("https://invoice.eparivartan.com", "_blank");
+                          openInvoicePortal();
                         }}
                         className="flex flex-col items-center justify-center gap-2 p-2.5 rounded-2xl hover:bg-slate-50 transition-colors group relative"
                         title="Open Invoice Portal"

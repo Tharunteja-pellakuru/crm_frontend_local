@@ -152,7 +152,7 @@ const ClientList = ({
   }, [filterStatus]);
   const [leadTypeFilter, setLeadTypeFilter] = useState("All");
   const [isFilterPopupOpen, setIsFilterPopupOpen] = useState(false);
-  const [sortBy, setSortBy] = useState("status");
+  const [sortBy, setSortBy] = useState("newest");
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
   const sortButtonRef = useRef(null);
   const [sortDropdownStyle, setSortDropdownStyle] = useState({});
@@ -907,12 +907,12 @@ const ClientList = ({
                   type="button"
                   onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
                   className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-xl text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
-                    sortBy !== "status"
+                    sortBy !== "newest"
                       ? "bg-secondary/5 border-secondary text-secondary"
                       : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
                   }`}
                 >
-                  <ArrowUpDown size={14} className={sortBy !== "status" ? "text-secondary" : "text-slate-400"} />
+                  <ArrowUpDown size={14} className={sortBy !== "newest" ? "text-secondary" : "text-slate-400"} />
                   <span>SORT BY</span>
                   <ChevronDown size={14} className={`transition-transform duration-300 ${isSortDropdownOpen ? "rotate-180" : ""}`} />
                 </button>

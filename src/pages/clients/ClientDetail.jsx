@@ -814,11 +814,21 @@ const handleEditFollowUpSubmit = async (e) => {
     ) {
       return true;
     }
-    const pClientName = (p.client || p.clientName || "").toLowerCase().trim();
-    const cName = (client?.name || "").toLowerCase().trim();
-    const cCompany = (client?.company || "").toLowerCase().trim();
-    const cOrg = (client?.organisation_name || "").toLowerCase().trim();
-    if (pClientName && (pClientName === cName || (cCompany && pClientName === cCompany) || (cOrg && pClientName === cOrg))) {
+    const norm = (val) => (val || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const pClientName = norm(p.client || p.clientName);
+    const pProjectName = norm(p.name || p.projectName);
+    const cName = norm(client?.name);
+    const cCompany = norm(client?.company);
+    const cOrg = norm(client?.organisation_name);
+    const cContactPerson = norm(client?.contact_person);
+    if (
+      (pClientName &&
+        (pClientName === cName ||
+          (cCompany && pClientName === cCompany) ||
+          (cOrg && pClientName === cOrg) ||
+          (cContactPerson && pClientName === cContactPerson))) ||
+      (pProjectName && cName && pProjectName === cName)
+    ) {
       return true;
     }
     return false;
@@ -900,7 +910,7 @@ const handleEditFollowUpSubmit = async (e) => {
         <p className="text-xs md:text-sm text-textMuted font-medium leading-relaxed">
           {isLead
             ? "View and manage lead profile, follow-ups, and conversion details."
-            : "View and manage client profile, conversations, and project details."}
+            : "View and manage client profile and project details."}
         </p>
       </div>
 
@@ -935,44 +945,39 @@ const handleEditFollowUpSubmit = async (e) => {
         </div>
         
         <div className="flex items-center gap-2 shrink-0">
-          <button onClick={() => setShowEditModal(true)} className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn" title="Edit Profile">
-            <Pencil size={16} />
-            <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-              Edit
-            </div>
-          </button>
+          {isLead && (
+            <>
+              <button onClick={() => setShowEditModal(true)} className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn" title="Edit Profile">
+                <Pencil size={16} />
+                <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                  Edit
+                </div>
+              </button>
 
-          {client.status !== "Dismissed" ? (
-            <button
-              onClick={() => {
-                if (isLead) { onDismissLead && onDismissLead(leadId); }
-                else { onUpdateClient && onUpdateClient(clientId, { ...client, status: "Dismissed", clientStatus: "Dismissed",  organisationName:
-              client.organisationName ||
-              client.organization ||
-              client.organisation_name ||
-              client.client_organisation ||
-              client.org_name ||
-              client.business_name ||
-              client.company ||
-              "", }); }
-              }}
-              className="w-[34px] h-[34px] flex items-center justify-center bg-[#FEF2F2] border border-[#FECACA] rounded-[10px] text-[#EF4444] hover:text-[#DC2626] hover:border-[#FCA5A5] transition-all active:scale-90 shadow-sm relative group/btn" title="Dismiss"
-            >
-              <UserX size={16} />
-              <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-                Dismiss
-              </div>
-            </button>
-          ) : (
-            <button
-              onClick={() => onRestoreLead && onRestoreLead(leadId)}
-              className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn" title="Restore"
-            >
-              <RotateCcw size={16} />
-              <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-                Restore
-              </div>
-            </button>
+              {client.status !== "Dismissed" ? (
+                <button
+                  onClick={() => {
+                    onDismissLead && onDismissLead(leadId);
+                  }}
+                  className="w-[34px] h-[34px] flex items-center justify-center bg-[#FEF2F2] border border-[#FECACA] rounded-[10px] text-[#EF4444] hover:text-[#DC2626] hover:border-[#FCA5A5] transition-all active:scale-90 shadow-sm relative group/btn" title="Dismiss"
+                >
+                  <UserX size={16} />
+                  <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                    Dismiss
+                  </div>
+                </button>
+              ) : (
+                <button
+                  onClick={() => onRestoreLead && onRestoreLead(leadId)}
+                  className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn" title="Restore"
+                >
+                  <RotateCcw size={16} />
+                  <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                    Restore
+                  </div>
+                </button>
+              )}
+            </>
           )}
 
           {isLead && client.status !== "Dismissed" && (
@@ -1115,7 +1120,7 @@ const handleEditFollowUpSubmit = async (e) => {
         {[
           { id: "Details", label: "Details", icon: <Info size={16} /> },
           ...(isLead ? [{ id: "Follow Ups", label: "Follow Ups", icon: <Clock size={16} /> }] : []),
-          { id: "Conversations", label: "Conversations", icon: <MessageSquare size={16} /> },
+          ...(isLead ? [{ id: "Conversations", label: "Conversations", icon: <MessageSquare size={16} /> }] : []),
           ...(isLead ? [] : [{ id: "Projects", label: "Projects", icon: <Briefcase size={16} /> }])
         ].map((tab) => (
           <button

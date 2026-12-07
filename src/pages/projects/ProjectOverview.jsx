@@ -308,28 +308,30 @@ const ProjectOverview = ({
             </button>
           </div>
         ) : (
-          <div className="flex items-center w-full sm:w-auto justify-between sm:justify-start gap-2 mt-2 sm:mt-0">
-            <button
-              onClick={() => setIsEditing(true)}
-              className="w-[45%] sm:w-[34px] h-[38px] sm:h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-xl sm:rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"
-              title="Edit Project"
-            >
-              <Pencil size={16} />
-              <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-                Edit
-              </div>
-            </button>
-            <button
-              onClick={() => setShowDeleteConfirm(true)}
-              className="w-[45%] sm:w-[34px] h-[38px] sm:h-[34px] flex items-center justify-center bg-[#FEF2F2] border border-[#FECACA] rounded-xl sm:rounded-[10px] text-[#EF4444] hover:text-[#DC2626] hover:border-[#FCA5A5] transition-all active:scale-90 shadow-sm relative group/btn"
-              title="Delete Project"
-            >
-              <Trash2 size={16} />
-              <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-                Delete
-              </div>
-            </button>
-          </div>
+          false && (
+            <div className="flex items-center w-full sm:w-auto justify-between sm:justify-start gap-2 mt-2 sm:mt-0">
+              <button
+                onClick={() => setIsEditing(true)}
+                className="w-[45%] sm:w-[34px] h-[38px] sm:h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-xl sm:rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"
+                title="Edit Project"
+              >
+                <Pencil size={16} />
+                <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                  Edit
+                </div>
+              </button>
+              <button
+                onClick={() => setShowDeleteConfirm(true)}
+                className="w-[45%] sm:w-[34px] h-[38px] sm:h-[34px] flex items-center justify-center bg-[#FEF2F2] border border-[#FECACA] rounded-xl sm:rounded-[10px] text-[#EF4444] hover:text-[#DC2626] hover:border-[#FCA5A5] transition-all active:scale-90 shadow-sm relative group/btn"
+                title="Delete Project"
+              >
+                <Trash2 size={16} />
+                <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                  Delete
+                </div>
+              </button>
+            </div>
+          )
         )}
       </div>
 

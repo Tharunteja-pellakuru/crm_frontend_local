@@ -467,6 +467,9 @@ function ProjectOverviewWrapper({
       }
     : project;
 
+  const normStr = (val) => (val || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const projectClientName = normStr(project.client || project.clientName);
+
   const matchedClient = effectiveClientId
     ? clients.find(
         (c) =>
@@ -474,11 +477,13 @@ function ProjectOverviewWrapper({
           c.client_id == effectiveClientId ||
           c.external_id == effectiveClientId
       )
-    : (project.client || project.clientName)
+    : projectClientName
     ? clients.find(
         (c) =>
-          c.name?.toLowerCase().trim() ===
-          (project.client || project.clientName)?.toLowerCase().trim()
+          normStr(c.name) === projectClientName ||
+          normStr(c.contact_person) === projectClientName ||
+          normStr(c.company) === projectClientName ||
+          normStr(c.organisation_name) === projectClientName
       )
     : null;
 
@@ -499,7 +504,29 @@ function ProjectOverviewWrapper({
           l.lead_id == effectiveLeadId ||
           l.id == effectiveLeadId
       )
-    : null;
+    : matchedClient?.lead_id
+    ? leads.find(
+        (l) =>
+          l.lead_id == matchedClient.lead_id ||
+          l.id == matchedClient.lead_id
+      )
+    : leads.find((l) => {
+        const cEmail = normStr(clientData?.email);
+        const lEmail = normStr(l.email);
+        if (cEmail && lEmail && cEmail === lEmail) return true;
+
+        const cPhone = (clientData?.phone || "").replace(/\D/g, "").slice(-10);
+        const lPhone = (l.phone || "").replace(/\D/g, "").slice(-10);
+        if (cPhone.length >= 10 && lPhone === cPhone) return true;
+
+        const targetNames = [
+          normStr(clientData?.contact_person),
+          normStr(clientData?.name),
+          projectClientName,
+        ].filter(Boolean);
+        const lName = normStr(l.name);
+        return lName && targetNames.includes(lName);
+      }) || null;
 
   return (
     <ProjectOverview
