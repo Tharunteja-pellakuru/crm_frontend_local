@@ -320,7 +320,7 @@ const ConversationCard = ({ conv, onAddToCalendar }) => {
             <h6 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
               <Target size={12} /> Original Task
             </h6>
-            <div className="bg-white/60 p-3.5 rounded-xl border border-slate-200/50 shadow-sm">
+            <div className="bg-white/60 p-3.5 rounded-xl border border-slate-200/50 shadow-[0_6px_28px_rgba(24,37,77,0.08)]">
               <p className="text-sm text-slate-600 font-medium leading-relaxed">
                 {conv.originalDescription}
               </p>
@@ -885,13 +885,30 @@ const handleEditFollowUpSubmit = async (e) => {
     }
   };
 
+  const displayClientName =
+    client?.contact_person && client.contact_person.trim()
+      ? client.contact_person.trim()
+      : client.name || "-";
+
   return (
         <div className="w-full h-full relative space-y-6 pb-12">
+      {/* Page Heading */}
+      <div className="max-w-2xl">
+        <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-primary tracking-tight mb-2">
+          {isLead ? "Lead Details" : "Client Details"}
+        </h2>
+        <p className="text-xs md:text-sm text-textMuted font-medium leading-relaxed">
+          {isLead
+            ? "View and manage lead profile, follow-ups, and conversion details."
+            : "View and manage client profile, conversations, and project details."}
+        </p>
+      </div>
+
       {/* Breadcrumbs */}
       <div className="flex items-center gap-2 text-[13px] font-medium text-slate-400 mb-6">
         <button onClick={onBack} className="hover:text-blue-500 transition-colors">{isLead ? "Leads" : "Clients"}</button>
         <ChevronRight size={14} className="text-slate-300" />
-        <span className="text-[#18254D] truncate max-w-[200px]">{client.name || "-"}</span>
+        <span className="text-[#18254D] truncate max-w-[200px]">{displayClientName}</span>
         <ChevronRight size={14} className="text-slate-300" />
         <span className="text-slate-500">Details</span>
       </div>
@@ -900,11 +917,11 @@ const handleEditFollowUpSubmit = async (e) => {
       <div className="flex items-center justify-between gap-4 mb-8">
         <div className="flex items-center gap-4 min-w-0">
           <div className="w-12 h-12 bg-[#18254D] rounded-full flex items-center justify-center shrink-0 shadow-sm text-white text-xl font-bold">
-            {client.name?.charAt(0).toUpperCase() || "-"}
+            {displayClientName.charAt(0).toUpperCase() || "-"}
           </div>
           <div className="min-w-0">
             <h2 className="text-xl sm:text-[22px] font-medium text-[#18254D] leading-tight mb-0.5 capitalize truncate">
-              {client.name || "-"}
+              {displayClientName}
             </h2>
             <p className="text-xs sm:text-[13px] text-slate-500 font-medium flex items-center gap-1.5 sm:gap-2">
               {isLead
@@ -967,10 +984,12 @@ const handleEditFollowUpSubmit = async (e) => {
                   ...prev,
                   name: client.name || "",
                   clientName: client.name || "",
+                  country_code: client.country_code || client.countryCode || "",
                   email: client.email || "",
                   phone: client.phone || "",
                   clientNumber: client.phone || "",
                   address: client.address || "",
+                  acquisition: client.source || client.acquisition || "",
                   state: client.state || "",
                   currency: client.currency || "INR",
                   budget: client.budget || client.estimated_budget || "",
@@ -994,7 +1013,7 @@ const handleEditFollowUpSubmit = async (e) => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
         
         {/* Status */}
-        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="p-2 sm:p-3 rounded-full bg-emerald-50 text-emerald-500 shrink-0">
               <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1011,7 +1030,7 @@ const handleEditFollowUpSubmit = async (e) => {
         </div>
 
         {/* Currency / Projects Count */}
-        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0 flex items-center justify-center min-w-[40px] sm:min-w-[48px] h-[40px] sm:h-[48px]">
               {!isLead ? (
@@ -1045,7 +1064,7 @@ const handleEditFollowUpSubmit = async (e) => {
         </div>
 
         {/* Created By */}
-        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="p-2 sm:p-3 rounded-full bg-purple-50 text-purple-500 shrink-0">
               <UserCheck className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1123,7 +1142,7 @@ const handleEditFollowUpSubmit = async (e) => {
           {activeTab === "Details" && (
           <>
           {/* Main Details */}
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 order-1 lg:order-none w-full flex flex-col">
+          <div className="bg-white rounded-2xl p-5 shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 order-1 lg:order-none w-full flex flex-col">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center">
                 <Info size={16} />
@@ -1263,7 +1282,7 @@ const handleEditFollowUpSubmit = async (e) => {
           {activeTab === "Conversations" && (
           <>
           {/* Activity / Conversations */}
-          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm border border-slate-200 order-3 lg:order-none w-full">
+          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 order-3 lg:order-none w-full">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-500 flex items-center justify-center">
@@ -1323,7 +1342,7 @@ const handleEditFollowUpSubmit = async (e) => {
           <>
           {/* Projects */}
           {!isLead && (
-            <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm border border-slate-200 order-4 lg:order-none w-full flex-1 flex flex-col">
+            <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 order-4 lg:order-none w-full flex-1 flex flex-col">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-8 h-8 rounded-full bg-purple-50 text-purple-500 flex items-center justify-center">
                   <Briefcase size={16} />
@@ -1382,7 +1401,7 @@ const handleEditFollowUpSubmit = async (e) => {
           
           <>
           {/* Upcoming Follow-ups Card */}
-          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm border border-slate-200 order-2 lg:order-none w-full">
+          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 order-2 lg:order-none w-full">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
               <div className="flex items-center justify-between w-full md:w-auto">
                 <div className="flex items-center gap-3">
@@ -1453,7 +1472,7 @@ const handleEditFollowUpSubmit = async (e) => {
               </div>
             </div>
             
-            <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-sm mt-2">
+            <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-[0_6px_28px_rgba(24,37,77,0.08)] mt-2">
               <div className="hidden lg:grid grid-cols-[2fr_100px_110px_130px_110px_150px_160px] gap-3 px-6 py-3 border-b border-slate-200 bg-slate-50/50">
                 <div className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">Follow Up Title</div>
                 <div className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">Mode</div>

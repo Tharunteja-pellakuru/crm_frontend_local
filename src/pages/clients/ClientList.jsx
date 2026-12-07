@@ -39,6 +39,7 @@ import {
   AlertTriangle,
   Loader2,
   Pencil,
+  ArrowUpDown,
 } from "lucide-react";
 import DatePicker from "../../components/ui/DatePicker";
 import {
@@ -151,6 +152,10 @@ const ClientList = ({
   }, [filterStatus]);
   const [leadTypeFilter, setLeadTypeFilter] = useState("All");
   const [isFilterPopupOpen, setIsFilterPopupOpen] = useState(false);
+  const [sortBy, setSortBy] = useState("status");
+  const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
+  const sortButtonRef = useRef(null);
+  const [sortDropdownStyle, setSortDropdownStyle] = useState({});
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -232,6 +237,26 @@ const ClientList = ({
     projectCategory: 1,
     country_code: "",
   });
+
+  useEffect(() => {
+    if (isSortDropdownOpen && sortButtonRef.current) {
+      const rect = sortButtonRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const width = Math.max(rect.width, 220);
+      const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16));
+      setSortDropdownStyle({
+        position: "fixed",
+        left: `${left}px`,
+        width: `${width}px`,
+        zIndex: 100001,
+        ...(openUp
+          ? { bottom: `${window.innerHeight - rect.top + 8}px`, maxHeight: `${Math.min(280, spaceAbove)}px` }
+          : { top: `${rect.bottom + 8}px`, maxHeight: `${Math.min(280, spaceBelow)}px` }),
+      });
+    }
+  }, [isSortDropdownOpen]);
 
   // Lock scroll when any modal is open
   useScrollLock(showAddModal || showOnboardModal || showEditModal || showFollowUpModal || isFilterPopupOpen);
@@ -414,6 +439,7 @@ const ClientList = ({
   const filteredClients = clients.filter((client) => {
     const q = searchTerm.toLowerCase();
     const matchesSearch =
+      (client.contact_person || "").toLowerCase().includes(q) ||
       (client.name || "").toLowerCase().includes(q) ||
       (client.company || client.organisation_name || "").toLowerCase().includes(q) ||
       (client.email || "").toLowerCase().includes(q) ||
@@ -474,7 +500,26 @@ const ClientList = ({
   });
 
   const sortedClients = [...filteredClients].sort((a, b) => {
-    // Status priority: Active (0) > Inactive (1) > Dismissed (2)
+    if (sortBy === "newest") {
+      const dateA = new Date(a.joinedDate || a.created_at || 0).getTime() || 0;
+      const dateB = new Date(b.joinedDate || b.created_at || 0).getTime() || 0;
+      if (dateA !== dateB) return dateB - dateA;
+      return (parseInt(b.id, 10) || 0) - (parseInt(a.id, 10) || 0);
+    }
+    if (sortBy === "oldest") {
+      const dateA = new Date(a.joinedDate || a.created_at || 0).getTime() || 0;
+      const dateB = new Date(b.joinedDate || b.created_at || 0).getTime() || 0;
+      if (dateA !== dateB) return dateA - dateB;
+      return (parseInt(a.id, 10) || 0) - (parseInt(b.id, 10) || 0);
+    }
+    if (sortBy === "name_asc") {
+      return (a.name || "").toLowerCase().localeCompare((b.name || "").toLowerCase());
+    }
+    if (sortBy === "name_desc") {
+      return (b.name || "").toLowerCase().localeCompare((a.name || "").toLowerCase());
+    }
+
+    // Default ("status"): Active (0) > Inactive (1) > Dismissed (2), then name A–Z
     const statusPriority = {
       Active: 0,
       Inactive: 1,
@@ -488,7 +533,6 @@ const ClientList = ({
       return priorityA - priorityB;
     }
 
-    // Secondary sort by name
     const nameA = (a.name || "").toLowerCase();
     const nameB = (b.name || "").toLowerCase();
     return nameA.localeCompare(nameB);
@@ -763,7 +807,10 @@ const ClientList = ({
 
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setFilterStatus("All")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0">
                 <Briefcase className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -778,7 +825,10 @@ const ClientList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setFilterStatus("Active")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-emerald-50 text-emerald-500 shrink-0">
                 <UserCheck className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -793,7 +843,10 @@ const ClientList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setFilterStatus("Inactive")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-amber-50 text-amber-500 shrink-0">
                 <Users className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -808,7 +861,10 @@ const ClientList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setFilterStatus("Dismissed")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-slate-100 text-slate-500 shrink-0">
                 <UserX className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -826,7 +882,7 @@ const ClientList = ({
         </div>
 
         {/* Control Bar: Filters */}
-        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm relative z-[60]">
+        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] relative z-[60]">
           <div className="flex flex-col md:flex-row md:justify-between gap-2 w-full items-center">
             {/* 1. Search Bar */}
             <div className="relative w-full md:w-64 flex-none transition-all duration-300">
@@ -843,8 +899,66 @@ const ClientList = ({
               />
             </div>
 
-            {/* 2. Filters Button */}
-            <div className="relative w-full md:w-auto flex-none" ref={filterButtonRef}>
+            {/* 2. Sort By & Filters Buttons */}
+            <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto flex-none shrink-0">
+              {/* Sort By Button */}
+              <div className="relative w-full sm:w-auto flex-none" ref={sortButtonRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
+                  className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-xl text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
+                    sortBy !== "status"
+                      ? "bg-secondary/5 border-secondary text-secondary"
+                      : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
+                  }`}
+                >
+                  <ArrowUpDown size={14} className={sortBy !== "status" ? "text-secondary" : "text-slate-400"} />
+                  <span>SORT BY</span>
+                  <ChevronDown size={14} className={`transition-transform duration-300 ${isSortDropdownOpen ? "rotate-180" : ""}`} />
+                </button>
+
+                {isSortDropdownOpen && createPortal(
+                  <>
+                    <div className="fixed inset-0 z-[100000]" onClick={() => setIsSortDropdownOpen(false)} />
+                    <div
+                      className="bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-pop"
+                      style={sortDropdownStyle}
+                    >
+                      <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 shrink-0">
+                        <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Sort Clients</p>
+                      </div>
+                      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
+                        {[
+                          { value: "status", label: "Status (Active First)" },
+                          { value: "newest", label: "Newest First" },
+                          { value: "oldest", label: "Oldest First" },
+                          { value: "name_asc", label: "Name (A–Z)" },
+                          { value: "name_desc", label: "Name (Z–A)" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setSortBy(opt.value);
+                              setCurrentPage(1);
+                              setIsSortDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-xs font-semibold tracking-wider transition-all rounded-xl flex items-center justify-between ${sortBy === opt.value ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <ArrowUpDown size={12} className="shrink-0 text-slate-400" />
+                              <span>{opt.label}</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>,
+                  document.body
+                )}
+              </div>
+
+              <div className="relative w-full sm:w-auto flex-none" ref={filterButtonRef}>
               <button
                 onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
                 className={`w-full md:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-xl text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
@@ -999,6 +1113,7 @@ const ClientList = ({
                 </>,
                   document.body,
                 )}
+              </div>
             </div>
           </div>
         </div>
@@ -1041,7 +1156,7 @@ const ClientList = ({
         </div>
 
         {/* Main List */}
-        <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
+        <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] overflow-hidden w-full">
           <div className="w-full">
             <table className="w-full border-collapse">
               <thead className="bg-slate-50/50">
@@ -1058,11 +1173,8 @@ const ClientList = ({
                   <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100">
                     Country
                   </th>
-                  <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100">
+                  <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 last:border-r last:rounded-r-xl">
                     Created By
-                  </th>
-                  <th className="px-6 py-5 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 last:border-r last:rounded-r-xl">
-                    Actions
                   </th>
                 </tr>
               </thead>
@@ -1088,7 +1200,7 @@ const ClientList = ({
                       <td className="px-6 py-4 border-y border-slate-100 first:border-l first:rounded-l-xl">
                         <div className="flex flex-col min-w-0">
                           <div className="font-bold text-[13px] text-[#18254D] tracking-tight leading-none mb-1 group-hover:text-secondary transition-colors">
-                            {client.name || "-"}
+                            {(client.contact_person && client.contact_person.trim()) ? client.contact_person.trim() : (client.name || "-")}
                           </div>
                           <div className="text-[12px] text-slate-400 font-medium">
                             {client.email || "-"}
@@ -1110,149 +1222,10 @@ const ClientList = ({
                           <span className="truncate max-w-[120px]">{client.country || client.client_country || "-"}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 border-y border-slate-100">
+                      <td className="px-6 py-4 border-y border-slate-100 last:border-r last:rounded-r-xl">
                         <div className="flex items-center gap-1.5 text-[12px] font-bold text-slate-600 bg-slate-50 px-2 py-1 rounded-lg border border-slate-100 w-fit">
                           <Users size={12} className="text-slate-400" />
                           <span className="truncate max-w-[120px]">{client.createdByName || "-"}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 border-y border-slate-100 last:border-r last:rounded-r-xl text-right">
-                        <div
-                          className="flex justify-end gap-2"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {onAddActivity && client.status !== "Dismissed" && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenFollowUpModal(client);
-                              }}
-                              className="w-[34px] h-[34px] flex items-center justify-center bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-[10px] hover:bg-indigo-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <BellRing size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Add Follow Up</div>
-                            </button>
-                          )}
-                          {onOnboardClient && client.status === "Lead" && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOnboardingLeadId(client.id);
-                                setOnboardingData({
-                                  name: client.name,
-                                  clientName: client.name,
-                                  email: client.email,
-                                  phone: client.phone,
-                                  clientNumber: client.phone,
-                                  address: client.address || "",
-                                  state: client.state || "",
-                                  currency: client.currency || "INR",
-                                  budget: client.budget || client.estimated_budget || "",
-                                  projectName: client.projectName || (client.name ? `${client.name} - Project` : ""),
-                                  projectDescription: client.projectDescription || client.description || "",
-                                });
-                                setShowOnboardModal(true);
-                              }}
-                              className="w-[34px] h-[34px] flex items-center justify-center bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-[10px] hover:bg-emerald-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserCheck size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Convert to Client</div>
-                            </button>
-                          )}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleEditClick(client);
-                            }}
-                            className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <Pencil size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Edit Client</div>
-                            </button>
-                          {onUpdateClient && client.status === "Active" && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleClientStatusUpdate(client, "Inactive");
-                              }}
-                              className="w-[34px] h-[34px] flex items-center justify-center bg-orange-50 text-orange-600 border border-orange-100 rounded-[10px] hover:bg-orange-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserMinus size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Mark Inactive</div>
-                            </button>
-                          )}
-                          {onUpdateClient && client.status === "Inactive" && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleClientStatusUpdate(client, "Active");
-                              }}
-                              className="w-[34px] h-[34px] flex items-center justify-center bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-[10px] hover:bg-emerald-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserCheck size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Mark Active</div>
-                            </button>
-                          )}
-                          {onUpdateClient && client.status === "Dismissed" && (
-                            <>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleClientStatusUpdate(client, "Active");
-                                }}
-                                className="w-[34px] h-[34px] flex items-center justify-center bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-[10px] hover:bg-emerald-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserCheck size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Mark Active</div>
-                            </button>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleClientStatusUpdate(client, "Inactive");
-                                }}
-                                className="w-[34px] h-[34px] flex items-center justify-center bg-orange-50 text-orange-600 border border-orange-100 rounded-[10px] hover:bg-orange-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserMinus size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Mark Inactive</div>
-                            </button>
-                            </>
-                          )}
-                          {onUpdateClient && client.status !== "Dismissed" && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleClientStatusUpdate(client, "Dismissed");
-                              }}
-                              className="w-[34px] h-[34px] flex items-center justify-center bg-rose-50 text-rose-600 border border-rose-100 rounded-[10px] hover:bg-rose-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserX size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Dismiss Client</div>
-                            </button>
-                          )}
-                          {client.status === "Dismissed" && onRestoreLead && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onRestoreLead(client.id);
-                              }}
-                              className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <RotateCcw size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Restore Client</div>
-                            </button>
-                          )}
-                          {client.status === "Dismissed" && onDeleteClient && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDeleteClient(client.id);
-                              }}
-                              className="w-[34px] h-[34px] flex items-center justify-center bg-red-50 text-red-600 border border-red-200 rounded-[10px] hover:bg-red-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <Trash2 size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Delete Client</div>
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -1260,7 +1233,7 @@ const ClientList = ({
                 })}
                 {loading && currentClients.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-10 py-24 text-center">
+                    <td colSpan={5} className="px-10 py-24 text-center">
                       <div className="flex flex-col items-center justify-center gap-3">
                         <Loader2 size={32} className="animate-spin text-secondary" />
                         <p className="text-[13px] font-bold text-[#18254D] tracking-wider">
@@ -1272,7 +1245,7 @@ const ClientList = ({
                 )}
                 {!loading && filteredClients.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-10 py-32 text-center">
+                    <td colSpan={5} className="px-10 py-32 text-center">
                       <div className="text-slate-300 p-4 rounded-xl mb-4 flex items-center justify-center mx-auto">
                         <Users size={32} strokeWidth={1.5} />
                       </div>
@@ -1300,11 +1273,11 @@ const ClientList = ({
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 shrink-0 rounded-xl bg-[#EFF6FF] text-[#3B82F6] border-[#DBEAFE] flex items-center justify-center font-bold text-lg border shadow-md">
-                      {client.name.charAt(0).toUpperCase()}
+                      {((client.contact_person && client.contact_person.trim()) ? client.contact_person.trim() : (client.name || "-")).charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex flex-col items-start gap-1">
                       <div className="font-bold text-sm text-[#18254D] truncate w-full">
-                        {client.name}
+                        {(client.contact_person && client.contact_person.trim()) ? client.contact_person.trim() : (client.name || "-")}
                       </div>
                       {(client.country || client.client_country) && (
                         <div className="flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-50 px-1.5 py-0.5 rounded-md border border-slate-100 w-fit">
@@ -1354,140 +1327,13 @@ const ClientList = ({
                       <ChevronRight size={14} />
                     </button>
                   </div>
-                  <div
-                    className="flex items-center gap-2"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {onOnboardClient && client.status === "Lead" && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOnboardingLeadId(client.id);
-                          setOnboardingData({
-                            name: client.name,
-                            clientName: client.name,
-                            email: client.email,
-                            phone: client.phone,
-                            clientNumber: client.phone,
-                            address: client.address || "",
-                            state: client.state || "",
-                            currency: client.currency || "INR",
-                            budget: client.budget || client.estimated_budget || "",
-                            projectName: client.projectName || (client.name ? `${client.name} - Project` : ""),
-                            projectDescription: client.projectDescription || client.description || "",
-                          });
-                          setShowOnboardModal(true);
-                        }}
-                        className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 transition-all active:scale-90"
-                      >
-                        <UserCheck size={16} />
-                      </button>
-                    )}
-                    {onDeleteClient &&
-                      (title !== "Leads" || leadView === "Dismissed") && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteClient(client.id);
-                          }}
-                          className="w-[34px] h-[34px] flex items-center justify-center bg-red-50 text-red-600 border border-red-200 rounded-[10px] hover:bg-red-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <Trash2 size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Delete</div>
-                            </button>
-                      )}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleEditClick(client);
-                      }}
-                      className="w-[34px] h-[34px] flex items-center justify-center bg-slate-50 text-slate-600 border border-slate-200 rounded-[10px] hover:bg-slate-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <Pencil size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Edit Client</div>
-                            </button>
-                    {onUpdateClient && client.status === "Active" && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleClientStatusUpdate(client, "Inactive");
-                        }}
-                        className="w-[34px] h-[34px] flex items-center justify-center bg-orange-50 text-orange-600 border border-orange-100 rounded-[10px] hover:bg-orange-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserMinus size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Mark Inactive</div>
-                            </button>
-                    )}
-                    {onUpdateClient && client.status === "Inactive" && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleClientStatusUpdate(client, "Active");
-                        }}
-                        className="w-[34px] h-[34px] flex items-center justify-center bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-[10px] hover:bg-emerald-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserCheck size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Mark Active</div>
-                            </button>
-                    )}
-                    {onUpdateClient && client.status === "Dismissed" && (
-                      <>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClientStatusUpdate(client, "Active");
-                          }}
-                          className="w-[34px] h-[34px] flex items-center justify-center bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-[10px] hover:bg-emerald-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserCheck size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Mark Active</div>
-                            </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleClientStatusUpdate(client, "Inactive");
-                          }}
-                          className="w-[34px] h-[34px] flex items-center justify-center bg-orange-50 text-orange-600 border border-orange-100 rounded-[10px] hover:bg-orange-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserMinus size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Mark Inactive</div>
-                            </button>
-                      </>
-                    )}
-                    {onUpdateClient && client.status !== "Dismissed" && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleClientStatusUpdate(client, "Dismissed");
-                        }}
-                        className="w-[34px] h-[34px] flex items-center justify-center bg-rose-50 text-rose-600 border border-rose-100 rounded-[10px] hover:bg-rose-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserX size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Dismiss Client</div>
-                            </button>
-                    )}
-                    {onDismissLead && title === "Leads" &&
-                      (client.status === "Lead" || client.isConverted) &&
-                      client.status !== "Dismissed" && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDismissLead(client.id);
-                          }}
-                          className="w-[34px] h-[34px] flex items-center justify-center bg-rose-50 text-rose-600 border border-rose-100 rounded-[10px] hover:bg-rose-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                            >
-                              <UserX size={16} />
-                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">Dismiss Lead</div>
-                            </button>
-                      )}
-                  </div>
                 </div>
               </div>
             );
           })}
 
           {loading && currentClients.length === 0 && (
-            <div className="col-span-full flex flex-col items-center justify-center py-16 bg-white rounded-3xl border border-slate-200 shadow-sm w-full gap-3">
+            <div className="col-span-full flex flex-col items-center justify-center py-16 bg-white rounded-3xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] w-full gap-3">
               <Loader2 size={32} className="animate-spin text-secondary" />
               <p className="text-[13px] font-bold text-[#18254D] tracking-wider">
                 Loading Clients...
@@ -1495,7 +1341,7 @@ const ClientList = ({
             </div>
           )}
           {!loading && filteredClients.length === 0 && (
-            <div className="col-span-full flex flex-col items-center justify-center py-10 bg-white rounded-3xl border border-slate-200 shadow-sm w-full">
+            <div className="col-span-full flex flex-col items-center justify-center py-10 bg-white rounded-3xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] w-full">
               <Users size={22} className="text-slate-350 mb-2" />
               <p className="text-xs font-bold text-slate-400 tracking-wider uppercase">No clients</p>
             </div>

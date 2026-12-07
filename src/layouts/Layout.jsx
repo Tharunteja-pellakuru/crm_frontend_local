@@ -10,6 +10,7 @@ const Layout = ({
   onLogout, enquiries, followUps, clients
 }) => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isPageTransitioning, setIsPageTransitioning] = useState(false);
   const [isMobileView, setIsMobileView] = useState(false); // ✅ Add mobile view state
   const location = useLocation();
@@ -43,7 +44,7 @@ const Layout = ({
   }, [location.pathname]);
 
   return (
-    <div className="flex min-h-screen bg-[#F1F2F8] overflow-x-hidden">
+    <div className="flex min-h-screen bg-white overflow-x-clip">
       {/* Mobile Backdrop */}
       {isMobileSidebarOpen && (
         <div
@@ -70,6 +71,8 @@ const Layout = ({
             followUps.filter((f) => f.status === "pending" && !f.leadId && !f.projectId).length
           }
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         />
       </div>
 
@@ -134,10 +137,10 @@ const Layout = ({
       </header>
 
       {/* Main Container */}
-      <div className={`flex-1 min-w-0 flex flex-col min-[1201px]:ml-[88px] transition-all duration-300 ease-smooth ${isPageTransitioning ? "opacity-0 translate-y-4" : "opacity-100 translate-y-0"}`}>
+      <div className={`flex-1 min-w-0 flex flex-col ${isSidebarCollapsed ? "min-[1201px]:ml-[92px]" : "min-[1201px]:ml-[248px]"} transition-all duration-300 ease-smooth ${isPageTransitioning ? "opacity-0 translate-y-4" : "opacity-100 translate-y-0"}`}>
         
         {/* Scalable Content Injection */}
-        <main className="flex-1 p-3 min-[1201px]:px-8 min-[1201px]:py-6 min-w-0 overflow-x-hidden mt-24 min-[1201px]:mt-2 flex flex-col">
+        <main className="flex-1 p-3 min-[1201px]:px-8 min-[1201px]:py-6 min-w-0 overflow-x-clip mt-24 min-[1201px]:mt-2 flex flex-col">
           <div
             key={location.pathname}
             className="w-full min-w-0 pb-8 flex-1 animate-fade-in-up"

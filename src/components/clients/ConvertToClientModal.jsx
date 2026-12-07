@@ -24,9 +24,8 @@ import {
 } from "lucide-react";
 import DatePicker from "../ui/DatePicker";
 import { countries } from "../../utils/countries";
+import { ACQUISITIONS_API } from "../../constants/config";
 
-const ACQUISITIONS_API =
-  "https://anandpohankar.com/invoicing/psmpl/apis/acquisitions.php?api_key=343d6b76fe297d2f5cabbccc0436148e57d3c234eb7514b1";
 const CURRENCIES_API =
   "https://anandpohankar.com/invoicing/psmpl/apis/currencies.php?api_key=343d6b76fe297d2f5cabbccc0436148e57d3c234eb7514b1";
 const GST_PERCENTAGES_API =
@@ -34,10 +33,76 @@ const GST_PERCENTAGES_API =
 const STATES_API =
   "https://anandpohankar.com/invoicing/psmpl/apis/states.php?api_key=343d6b76fe297d2f5cabbccc0436148e57d3c234eb7514b1";
 
+const CURRENCY_SYMBOLS = {
+  INR: "₹",
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+  AUD: "A$",
+  CAD: "C$",
+  SGD: "S$",
+  AED: "AED",
+  KWD: "KD",
+};
+
+const getCurrencySymbol = (code = "INR") => {
+  const upper = String(code || "INR").toUpperCase();
+  if (CURRENCY_SYMBOLS[upper]) return CURRENCY_SYMBOLS[upper];
+  try {
+    const parts = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: upper,
+      currencyDisplay: "narrowSymbol",
+    }).formatToParts(0);
+    return parts.find((p) => p.type === "currency")?.value || upper;
+  } catch {
+    return upper;
+  }
+};
+
+const GST_STATE_CODE_TO_NAME = {
+  "01": "Jammu and Kashmir",
+  "02": "Himachal Pradesh",
+  "03": "Punjab",
+  "04": "Chandigarh",
+  "05": "Uttarakhand",
+  "06": "Haryana",
+  "07": "Delhi",
+  "08": "Rajasthan",
+  "09": "Uttar Pradesh",
+  "10": "Bihar",
+  "11": "Sikkim",
+  "12": "Arunachal Pradesh",
+  "13": "Nagaland",
+  "14": "Manipur",
+  "15": "Mizoram",
+  "16": "Tripura",
+  "17": "Meghalaya",
+  "18": "Assam",
+  "19": "West Bengal",
+  "20": "Jharkhand",
+  "21": "Odisha",
+  "22": "Chhattisgarh",
+  "23": "Madhya Pradesh",
+  "24": "Gujarat",
+  "26": "Dadra and Nagar Haveli and Daman and Diu",
+  "27": "Maharashtra",
+  "29": "Karnataka",
+  "30": "Goa",
+  "31": "Lakshadweep",
+  "32": "Kerala",
+  "33": "Tamil Nadu",
+  "34": "Puducherry",
+  "35": "Andaman and Nicobar Island",
+  "36": "Telangana",
+  "37": "Andhra Pradesh",
+  "38": "Ladakh",
+};
+
 const CLIENT_OPTIONS = [
-  { label: "GST", value: "GST" },
-  { label: "Non GST", value: "Non GST" },
-  { label: "SEz/Others", value: "SEz/Others" },
+  { label: "India", value: "GST" },
+  { label: "Export", value: "Non GST" },
+  // { label: "SEz/Others", value: "SEz/Others" },
 ];
 
 const PROJECT_TYPES = [
@@ -319,7 +384,7 @@ const ConvertToClientModal = ({
   const [clientNumber, setClientNumber] = useState("");
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
-  const [clientOption, setClientOption] = useState("Non GST");
+  const [clientOption, setClientOption] = useState("GST");
   const [acquisition, setAcquisition] = useState("");
   const [state, setState] = useState("");
   const [gstNo, setGstNo] = useState("");
@@ -370,7 +435,7 @@ const ConvertToClientModal = ({
       setClientNumber(strippedNumber);
       setEmail(initialData.email || "");
       setAddress(initialData.address || "");
-      setClientOption(initialData.clientOption || "Non GST");
+      setClientOption(initialData.clientOption || "GST");
       setAcquisition(initialData.acquisition || "");
       setState(initialData.state || "");
       setGstNo(initialData.gstNo || "");
@@ -509,8 +574,21 @@ const ConvertToClientModal = ({
     }
 
     if (clientOption === "GST") {
-      if (!gstNo.trim()) {
+      const normalizedGst = gstNo.trim().toUpperCase();
+      if (!normalizedGst) {
         toast.error("Please enter GST No for GST Client.");
+        return;
+      }
+      if (!state) {
+        toast.error("Please select a State for GST Client.");
+        return;
+      }
+      const gstPrefix = normalizedGst.slice(0, 2);
+      const expectedState = GST_STATE_CODE_TO_NAME[gstPrefix];
+      if (expectedState && expectedState.toLowerCase() !== state.toLowerCase()) {
+        toast.error(
+          `GST number starts with ${gstPrefix} (${expectedState}), which does not match selected state "${state}".`
+        );
         return;
       }
       if (!gstPercentage) {
@@ -536,9 +614,19 @@ const ConvertToClientModal = ({
         ? trimmedNumber
         : `${countryCode} ${trimmedNumber}`;
 
+      const stateObj = statesList.find((s) => s.name === state);
+      const currencyObj = currenciesList.find((c) => c.code === (currency || "INR"));
+      const acquisitionObj = acquisitionsList.find((a) => a.name === acquisition);
+
       const payload = {
         name: clientName.trim(),
         clientName: clientName.trim(),
+        contact_person: clientName.trim(),
+        organisationName:
+          initialData.organisationName ||
+          initialData.organisation_name ||
+          initialData.company ||
+          "",
         countryCode,
         country_code: countryCode,
         phone: formattedNumber,
@@ -547,10 +635,13 @@ const ConvertToClientModal = ({
         address: address.trim(),
         clientOption,
         acquisition,
-        state,
-        gstNo: clientOption === "GST" ? gstNo.trim() : "",
+        acquisitionId: acquisitionObj ? Number(acquisitionObj.id) : null,
+        state: clientOption === "GST" ? state : "",
+        stateId: clientOption === "GST" && stateObj ? Number(stateObj.id) : null,
+        gstNo: clientOption === "GST" ? gstNo.trim().toUpperCase() : "",
         gstPercentage: clientOption === "GST" ? gstPercentage : "",
         currency: currency || "INR",
+        currencyId: currencyObj ? Number(currencyObj.id) : null,
         sezDocument: clientOption === "SEz/Others" ? sezDocument : null,
         budget,
         projectBudget: budget,
@@ -740,23 +831,24 @@ const ConvertToClientModal = ({
                   placeholder="Select Acquisition"
                 />
 
-                {/* Choose State ---> CUSTOM DROPDOWN (FROM API) */}
-                <CustomDropdown
-                  label="Choose State"
-                  headerTitle="Select State"
-                  searchable={true}
-                  value={state}
-                  onChange={(val) => setState(val)}
-                  options={statesList.map((s) => ({
-                    label: s.name,
-                    value: s.name,
-                  }))}
-                  placeholder="Select State"
-                />
-
                 {/* Conditional GST fields if clientOption === "GST" */}
                 {clientOption === "GST" && (
                   <>
+                    {/* Choose State ---> CUSTOM DROPDOWN (FROM API) */}
+                    <CustomDropdown
+                      label="Choose State"
+                      required
+                      headerTitle="Select State"
+                      searchable={true}
+                      value={state}
+                      onChange={(val) => setState(val)}
+                      options={statesList.map((s) => ({
+                        label: s.name,
+                        value: s.name,
+                      }))}
+                      placeholder="Select State"
+                    />
+
                     {/* Enter GST No */}
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-500 tracking-wider uppercase ml-1">
@@ -768,7 +860,19 @@ const ConvertToClientModal = ({
                         placeholder="e.g. 36AAACH7409R1ZZ"
                         className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/5 outline-none transition-all uppercase"
                         value={gstNo}
-                        onChange={(e) => setGstNo(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value.toUpperCase();
+                          setGstNo(val);
+                          if (!state && val.length >= 2) {
+                            const matchedName = GST_STATE_CODE_TO_NAME[val.slice(0, 2)];
+                            if (matchedName) {
+                              const matchedObj = statesList.find(
+                                (s) => s.name.toLowerCase() === matchedName.toLowerCase()
+                              );
+                              if (matchedObj) setState(matchedObj.name);
+                            }
+                          }
+                        }}
                       />
                     </div>
 
@@ -808,16 +912,24 @@ const ConvertToClientModal = ({
                     Budget
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">
-                      {currency === "USD" ? "$" : currency === "EUR" ? "€" : "₹"}
-                    </span>
-                    <input
-                      type="number"
-                      placeholder="e.g. 50000"
-                      className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 outline-none transition-all"
-                      value={budget}
-                      onChange={(e) => setBudget(e.target.value)}
-                    />
+                    {(() => {
+                      const symbol = getCurrencySymbol(currency);
+                      const paddingClass = symbol.length >= 3 ? "pl-14" : symbol.length === 2 ? "pl-11" : "pl-9";
+                      return (
+                        <>
+                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm pointer-events-none">
+                            {symbol}
+                          </span>
+                          <input
+                            type="number"
+                            placeholder="e.g. 50000"
+                            className={`w-full ${paddingClass} pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-indigo-600 outline-none transition-all`}
+                            value={budget}
+                            onChange={(e) => setBudget(e.target.value)}
+                          />
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
@@ -967,7 +1079,7 @@ const ConvertToClientModal = ({
                 <div className="relative border-2 border-dashed border-slate-200 rounded-2xl p-4 hover:border-indigo-500 transition-colors bg-slate-50/50 text-center">
                   <input
                     type="file"
-                    accept=".pdf,.doc,.docx"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
                     onChange={(e) => setScopeDocument(e.target.files[0] || null)}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   />

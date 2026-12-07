@@ -111,6 +111,175 @@ function ClientDetailWrapper({
 }
 
 const HR_PORTAL_PROJECTS_URL = "https://hrportal.eparivartan.com/api/v1/projects";
+const HR_PORTAL_PROJECT_CREATE_URL = "https://hrportal.eparivartan.com/api/v1/projects/create";
+const HR_PORTAL_API_KEY = "6624f9797f1b74a35101c1b2987fc5bcdbbc59c3cc48ae68";
+
+const mapCrmStatusToHrStatus = (status) => {
+  if (!status) return "active";
+  const s = status.toLowerCase().trim();
+  if (s === "completed" || s === "done" || s === "live") return "completed";
+  if (s === "hold" || s === "on_hold" || s === "on hold" || s === "paused") return "on_hold";
+  return "active";
+};
+
+const syncClientToInvoicePortal = async (data) => {
+  const cleanPhone = (data.phone || data.clientNumber || "").replace(/[^0-9]/g, "");
+  const isExport = Boolean(data.currency && data.currency.toUpperCase() !== "INR");
+
+  const payload = isExport
+    ? {
+        name: data.projectName || data.organisationName || data.name,
+        contact_person: data.contact_person || data.name,
+        email: data.email || "",
+        phone: cleanPhone,
+        address: data.address || "",
+        type: 2,
+        currency_id: Number(data.currencyId) || 2,
+        ...(data.acquisitionId ? { acquisition_id: Number(data.acquisitionId) } : {}),
+      }
+    : {
+        name: data.projectName || data.organisationName || data.name,
+        contact_person: data.contact_person || data.name,
+        email: data.email || "",
+        phone: cleanPhone,
+        address: data.address || "",
+        type: "1",
+        state_id: Number(data.stateId) || 1,
+        gst_percentage: data.clientOption === "GST" ? (parseFloat(data.gstPercentage) || 18) : 18,
+        gst_number: data.clientOption === "GST" ? (data.gstNo || "").trim().toUpperCase() : "",
+        ...(data.acquisitionId ? { acquisition_id: Number(data.acquisitionId) } : {}),
+      };
+
+  const res = await fetch(`${BASE_URL}/api/invoicing/clients`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    console.error("Failed to sync client to Invoice Portal:", res.status, errText);
+    return { ok: false, data: null, error: errText || `HTTP ${res.status}` };
+  }
+
+  const resData = await res.json().catch(() => null);
+  if (resData?.status === false) {
+    console.error("Invoice Portal rejected client:", resData);
+    return { ok: false, data: resData, error: resData?.message || "Client creation failed" };
+  }
+  return { ok: true, data: resData };
+};
+
+const saveProjectBudget = async ({
+  client_id,
+  project_id,
+  currency_type,
+  project_budget,
+  lead_id,
+}) => {
+  const res = await fetch(`${BASE_URL}/api/project-budget`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({
+      client_id,
+      project_id,
+      currency_type,
+      project_budget,
+      lead_id,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    console.error("Failed to save project budget:", res.status, errText);
+    return { ok: false, data: null };
+  }
+
+  const resData = await res.json().catch(() => null);
+  return { ok: true, data: resData };
+};
+
+const syncProjectToHrPortal = async ({
+  name,
+  client,
+  type,
+  status,
+  priority,
+  start_date,
+  project_deadline,
+  description,
+  created_by = 1,
+  scopeDocument,
+}) => {
+  const hrStatus = mapCrmStatusToHrStatus(status);
+  const hrPriority = (priority || "medium").toLowerCase();
+  const hrType = type || "Tech";
+
+  if (scopeDocument instanceof File) {
+    const formData = new FormData();
+    formData.append("name", name || "");
+    formData.append("client", client || "Client Name");
+    formData.append("type", hrType);
+    formData.append("status", hrStatus);
+    formData.append("priority", hrPriority);
+    if (start_date) formData.append("start_date", start_date);
+    if (project_deadline) formData.append("project_deadline", project_deadline);
+    formData.append("description", description || "");
+    formData.append("created_by", String(created_by));
+    formData.append("project_scope_doc", scopeDocument);
+
+    const res = await fetch(HR_PORTAL_PROJECT_CREATE_URL, {
+      method: "POST",
+      headers: {
+        "X-API-KEY": HR_PORTAL_API_KEY,
+      },
+      body: formData,
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.error("Failed to sync project (with file) to HR Portal:", res.status, errText);
+      return { ok: false, data: null, error: errText || `HTTP ${res.status}` };
+    }
+    const resData = await res.json().catch(() => null);
+    if (resData?.status === false) {
+      console.error("HR Portal rejected project (with file):", resData);
+      return { ok: false, data: resData, error: resData?.message || "Project creation failed" };
+    }
+    return { ok: true, data: resData };
+  } else {
+    const jsonPayload = {
+      name: name || "",
+      client: client || "Client Name",
+      type: hrType,
+      status: hrStatus,
+      priority: hrPriority,
+      ...(start_date ? { start_date } : {}),
+      ...(project_deadline ? { project_deadline } : {}),
+      description: description || "",
+      created_by,
+    };
+
+    const res = await fetch(HR_PORTAL_PROJECT_CREATE_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-KEY": HR_PORTAL_API_KEY,
+      },
+      body: JSON.stringify(jsonPayload),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.error("Failed to sync project to HR Portal:", res.status, errText);
+      return { ok: false, data: null, error: errText || `HTTP ${res.status}` };
+    }
+    const resData = await res.json().catch(() => null);
+    if (resData?.status === false) {
+      console.error("HR Portal rejected project:", resData);
+      return { ok: false, data: resData, error: resData?.message || "Project creation failed" };
+    }
+    return { ok: true, data: resData };
+  }
+};
 
 const mapHrStatusToCrmStatus = (status) => {
   if (!status) return "In Progress";
@@ -183,6 +352,7 @@ const transformInvoicingClient = (c) => {
     id: c.id ? c.id.toString() : "",
     external_id: c.id,
     name: c.name || "",
+    contact_person: c.contact_person || "",
     client_name: c.name || "",
     company: c.name || "",
     organisation_name: c.name || "",
@@ -242,6 +412,29 @@ function ProjectOverviewWrapper({
 }) {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [budgetRecord, setBudgetRecord] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (!id) return;
+
+    fetch(`${BASE_URL}/api/project-budget/${encodeURIComponent(id)}`, {
+      headers: getAuthHeaders(),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (isMounted) {
+          setBudgetRecord(json?.data || null);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to fetch project budget record:", err);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
 
   if (loading) {
     return (
@@ -258,12 +451,28 @@ function ProjectOverviewWrapper({
 
   if (!project) return <Navigate to="/projects" replace />;
 
-  const matchedClient = (project.clientId || project.client_id)
+  const effectiveClientId = budgetRecord?.client_id ?? project.clientId ?? project.client_id;
+  const effectiveLeadId = budgetRecord?.lead_id ?? project.lead_id ?? project.leadId;
+
+  const projectWithBudget = budgetRecord
+    ? {
+        ...project,
+        clientId: effectiveClientId ? String(effectiveClientId) : project.clientId,
+        lead_id: effectiveLeadId ? String(effectiveLeadId) : project.lead_id,
+        currency: budgetRecord.currency_type || project.currency,
+        budget:
+          budgetRecord.project_budget !== null && budgetRecord.project_budget !== undefined
+            ? Number(budgetRecord.project_budget)
+            : project.budget,
+      }
+    : project;
+
+  const matchedClient = effectiveClientId
     ? clients.find(
         (c) =>
-          c.id == (project.clientId || project.client_id) ||
-          c.client_id == (project.clientId || project.client_id) ||
-          c.external_id == (project.clientId || project.client_id)
+          c.id == effectiveClientId ||
+          c.client_id == effectiveClientId ||
+          c.external_id == effectiveClientId
       )
     : (project.client || project.clientName)
     ? clients.find(
@@ -284,17 +493,17 @@ function ProjectOverviewWrapper({
       }
     : null;
 
-  const matchedLead = (project.lead_id || project.leadId)
+  const matchedLead = effectiveLeadId
     ? leads.find(
         (l) =>
-          l.lead_id == (project.lead_id || project.leadId) ||
-          l.id == (project.lead_id || project.leadId)
+          l.lead_id == effectiveLeadId ||
+          l.id == effectiveLeadId
       )
     : null;
 
   return (
     <ProjectOverview
-      project={project}
+      project={projectWithBudget}
       client={clientData}
       lead={matchedLead}
       onBack={() => navigate("/projects")}
@@ -400,6 +609,8 @@ function AppRoutes() {
           joinedDate: lead.created_at ? lead.created_at.split("T")[0] : new Date().toISOString().split("T")[0],
           lastContact: lead.updated_at ? lead.updated_at.split("T")[0] : new Date().toISOString().split("T")[0],
           avatar: `https://picsum.photos/100/100?random=${lead.lead_id || Math.floor(Math.random() * 100)}`,
+          createdByName: lead.created_by_name || null,
+          updatedByName: lead.updated_by_name || null,
           enquiry_id: lead.enquiry_id,
         };
       });
@@ -556,6 +767,7 @@ function AppRoutes() {
             avatar: `https://picsum.photos/100/100?random=${lead.lead_id || Math.floor(Math.random() * 100)}`,
             enquiry_id: lead.enquiry_id,
             createdByName: lead.created_by_name || null,
+            updatedByName: lead.updated_by_name || null,
             convertedByName: lead.converted_by_name || null,
           };
         });
@@ -639,6 +851,7 @@ function AppRoutes() {
         holdReason: e.remarks || "",
         date: e.created_at || new Date().toISOString(),
         createdByName: e.created_by_name || null,
+        updatedByName: e.updated_by_name || null,
       }));
       setEnquiries(transformedEnquiries);
     } catch (e) {
@@ -855,6 +1068,8 @@ function AppRoutes() {
             avatar: `https://picsum.photos/100/100?random=${result.lead?.lead_id || Date.now() % 100}`,
             enquiry_id: result.lead?.enquiry_id || data.enquiry_id,
             source: result.lead?.source || data.source || "",
+            createdByName: result.lead?.created_by_name || JSON.parse(localStorage.getItem("user") || "{}")?.full_name || null,
+            updatedByName: result.lead?.updated_by_name || null,
           };
 
           setLeads([newLead, ...leads]);
@@ -931,14 +1146,15 @@ function AppRoutes() {
 
         // Mark the lead as converted
         const leadPayload = { lead_status: "Converted" };
-        await fetch(`${BASE_URL}/api/update-lead/${id}`, {
+        const leadRes = await fetch(`${BASE_URL}/api/update-lead/${id}`, {
           method: "PUT",
           headers: getAuthHeaders(),
           body: JSON.stringify(leadPayload),
         });
-
-        // Find existing client for state update
-        const existingClient = clients.find(c => c.id == data.existingClientId);
+        if (!leadRes.ok) {
+          const errText = await leadRes.text().catch(() => "");
+          throw new Error(errText || "Failed to update lead status");
+        }
 
         setLeads((prev) =>
           prev.map((l) =>
@@ -953,21 +1169,75 @@ function AppRoutes() {
       }
 
       // --- NEW CLIENT flow ---
-      // Update backend lead status to Converted
-      try {
-        await fetch(`${BASE_URL}/api/update-lead/${id}`, {
-          method: "PUT",
-          headers: getAuthHeaders(),
-          body: JSON.stringify({ lead_status: "Converted" }),
+      // 1. Run Client Creation (Invoice Portal) & Project Creation (HR Portal) first
+      let clientSyncRes;
+      let projectSyncRes = { ok: true, data: null };
+
+      if (data.projectName) {
+        [clientSyncRes, projectSyncRes] = await Promise.all([
+          syncClientToInvoicePortal(data).catch((err) => {
+            console.error("Failed to sync client to Invoice Portal:", err);
+            return { ok: false, data: null, error: err.message };
+          }),
+          syncProjectToHrPortal({
+            name: data.projectName,
+            client: data.organisationName || data.name || "Client Name",
+            type: data.projectType || CATEGORY_MAP[data.projectCategory] || "Tech",
+            status: data.projectStatus || "In Progress",
+            priority: data.projectPriority || "High",
+            start_date: data.startDate || data.onboardingDate || new Date().toISOString().split("T")[0],
+            project_deadline: data.endDate || data.deadline || "",
+            description: data.projectDescription || "",
+            created_by: 1,
+            scopeDocument: data.scopeDocument,
+          }).catch((err) => {
+            console.error("Failed to sync project to HR Portal (New Client flow):", err);
+            return { ok: false, data: null, error: err.message };
+          }),
+        ]);
+      } else {
+        clientSyncRes = await syncClientToInvoicePortal(data).catch((err) => {
+          console.error("Failed to sync client to Invoice Portal:", err);
+          return { ok: false, data: null, error: err.message };
         });
-      } catch (leadErr) {
-        console.error("Failed to update lead status during onboarding:", leadErr);
       }
 
-      const newClientId = Date.now().toString();
+      if (!clientSyncRes?.ok || !projectSyncRes?.ok) {
+        const reasons = [];
+        if (!clientSyncRes?.ok) reasons.push("Client creation failed");
+        if (data.projectName && !projectSyncRes?.ok) reasons.push("Project creation failed");
+        toast.error(`${reasons.join(" & ")}. Lead was not converted.`);
+        return { success: false };
+      }
+
+      // 2. Both succeeded -> update backend lead status to Converted
+      const leadRes = await fetch(`${BASE_URL}/api/update-lead/${id}`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ lead_status: "Converted" }),
+      });
+      if (!leadRes.ok) {
+        const errText = await leadRes.text().catch(() => "");
+        throw new Error(errText || "Failed to update lead status");
+      }
+
+      const syncedClientId =
+        clientSyncRes.data?.data?.id ??
+        clientSyncRes.data?.id ??
+        clientSyncRes.data?.client_id ??
+        null;
+      const syncedProjectId =
+        projectSyncRes.data?.data?.id ??
+        projectSyncRes.data?.project?.id ??
+        projectSyncRes.data?.id ??
+        projectSyncRes.data?.project_id ??
+        null;
+
+      const newClientId = syncedClientId ? String(syncedClientId) : Date.now().toString();
       const transformedClient = {
         id: newClientId,
         name: data.name,
+        contact_person: data.contact_person || data.name || "",
         client_name: data.name,
         email: data.email || "",
         phone: data.phone || data.clientNumber || "",
@@ -997,7 +1267,7 @@ function AppRoutes() {
 
       if (data.projectName) {
         const newProject = {
-          id: `proj_${Date.now()}`,
+          id: syncedProjectId ? String(syncedProjectId) : `proj_${Date.now()}`,
           clientId: newClientId,
           name: data.projectName,
           projectName: data.projectName,
@@ -1015,38 +1285,22 @@ function AppRoutes() {
         };
         setProjects((prev) => [newProject, ...prev]);
 
-        // Call HR Portal API to sync project (New Client flow)
-        try {
-          const clientName = data.name || "Client Name";
-          const projectType = CATEGORY_MAP[data.projectCategory] || "Tech";
-          const startDate = data.onboardingDate || new Date().toISOString().split("T")[0];
-          const projectStatus = data.projectStatus || "In Progress";
-          const hrStatus = (projectStatus === "In Progress" || projectStatus === "in_progress" || projectStatus === "Active" || projectStatus === "active") ? "active" : projectStatus.toLowerCase();
-
-          fetch("https://hrportal.eparivartan.com/api/v1/projects/create", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              name: data.projectName,
-              type: projectType,
-              description: data.projectDescription || "",
-              status: hrStatus,
-              client: clientName,
-              start_date: startDate
-            })
-          }).catch(err => {
-            console.error("Failed to sync project to HR Portal (New Client flow):", err);
-          });
-        } catch (err) {
-          console.error("Error preparing HR Portal sync payload (New Client flow):", err);
-        }
+        saveProjectBudget({
+          client_id: syncedClientId,
+          project_id: syncedProjectId,
+          currency_type: data.currency || "INR",
+          project_budget: parseFloat(data.budget || data.projectBudget) || 0,
+          lead_id: id ? Number(id) || null : null,
+        }).catch((err) => {
+          console.error("Failed to save project budget:", err);
+        });
       }
 
       setLeads((prev) =>
-        prev.map((c) =>
-          c.lead_id == id ? { ...transformedClient, lead_id: c.lead_id, status: "Converted" } : c,
+        prev.map((l) =>
+          l.lead_id == id
+            ? { ...l, isConverted: true, status: "Converted", lead_status: "Converted", leadType: "Converted" }
+            : l,
         ),
       );
 
@@ -1717,33 +1971,44 @@ function AppRoutes() {
       toast.success("Project added successfully!");
 
       // Call HR Portal API to sync project
-      try {
-        const clientObj = clients.find(c => c.id == data.clientId);
-        const clientName = clientObj ? (clientObj.name || clientObj.company) : "Client Name";
-        const projectType = CATEGORY_MAP[data.projectCategory] || CATEGORY_MAP[data.category] || "Tech";
-        const startDate = data.onboardingDate || new Date().toISOString().split("T")[0];
-        const projectStatus = data.projectStatus || "In Progress";
-        const hrStatus = (projectStatus === "In Progress" || projectStatus === "in_progress" || projectStatus === "Active" || projectStatus === "active") ? "active" : projectStatus.toLowerCase();
+      const clientObj = clients.find((c) => c.id == data.clientId);
+      const clientName = clientObj ? (clientObj.name || clientObj.company) : "Client Name";
+      syncProjectToHrPortal({
+        name: data.name,
+        client: clientName,
+        type: data.projectType || CATEGORY_MAP[data.projectCategory] || CATEGORY_MAP[data.category] || "Tech",
+        status: data.projectStatus || "In Progress",
+        priority: data.projectPriority || "High",
+        start_date: data.onboardingDate || new Date().toISOString().split("T")[0],
+        project_deadline: data.deadline || "",
+        description: data.description || "",
+        created_by: 1,
+        scopeDocument: data.scopeDocument,
+      })
+        .then((projectSyncRes) => {
+          if (projectSyncRes?.ok) {
+            const syncedProjectId =
+              projectSyncRes.data?.data?.id ??
+              projectSyncRes.data?.project?.id ??
+              projectSyncRes.data?.id ??
+              projectSyncRes.data?.project_id ??
+              null;
 
-        fetch("https://hrportal.eparivartan.com/api/v1/projects/create", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            name: data.name,
-            type: projectType,
-            description: data.description || "",
-            status: hrStatus,
-            client: clientName,
-            start_date: startDate
-          })
-        }).catch(err => {
+            saveProjectBudget({
+              client_id: data.clientId ? Number(data.clientId) || null : null,
+              project_id: syncedProjectId,
+              currency_type: data.currency || clientObj?.currency || "INR",
+              project_budget: parseFloat(data.budget) || 0,
+              lead_id: data.lead_id ? Number(data.lead_id) || null : null,
+              scopeDocument: data.scopeDocument,
+            }).catch((err) => {
+              console.error("Failed to save project details:", err);
+            });
+          }
+        })
+        .catch((err) => {
           console.error("Failed to sync project to HR Portal:", err);
         });
-      } catch (err) {
-        console.error("Error preparing HR Portal sync payload:", err);
-      }
 
       return newProject;
     } catch (err) {
@@ -1971,6 +2236,7 @@ function AppRoutes() {
           remarks: result.enquiry.remarks || "",
           holdReason: result.enquiry.remarks || "",
           createdByName: result.enquiry.created_by_name || null,
+          updatedByName: result.enquiry.updated_by_name || null,
         };
 
         setEnquiries((prev) =>
@@ -2144,6 +2410,7 @@ function AppRoutes() {
           date: result.enquiry.created_at,
           remarks: result.enquiry.remarks || "",
           createdByName: result.enquiry.created_by_name || null,
+          updatedByName: result.enquiry.updated_by_name || null,
         };
         setEnquiries((prev) => [newEnquiry, ...prev]);
         toast.success("Enquiry added successfully!");
@@ -2399,6 +2666,7 @@ function AppRoutes() {
               followUps={followUps}
               clients={clients}
               leads={leads}
+              projects={projects}
               enquiries={enquiries}
               aiModels={aiModels}
               loading={leadsLoading || clientsLoading || followUpsLoading || projectsLoading}

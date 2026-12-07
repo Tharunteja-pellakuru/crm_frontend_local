@@ -8,7 +8,6 @@ import {
   Briefcase,
   Calendar,
   MoreVertical,
-  Plus,
   Clock,
   UserPlus,
   X,
@@ -32,6 +31,7 @@ import {
   PlayCircle,
   PauseCircle,
   RotateCcw,
+  ArrowUpDown,
 } from "lucide-react";
 import DatePicker from "../../components/ui/DatePicker";
 import {
@@ -270,77 +270,10 @@ const ProjectCard = ({
         </div>
       </td>
 
-      <td className="px-4 py-5 border-y border-slate-100">
+      <td className="px-4 py-5 border-y border-slate-100 last:border-r last:rounded-r-xl">
         <span className="text-[12px] font-semibold text-slate-600 truncate block">
           {project.createdByName || "-"}
         </span>
-      </td>
-
-      <td className="px-4 py-5 border-y border-slate-100 last:border-r last:rounded-r-xl text-right">
-        <div className="flex justify-end gap-2 flex-nowrap" onClick={(e) => e.stopPropagation()}>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit && onEdit(project);
-            }}
-            className="w-9 h-9 sm:w-[34px] sm:h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"
-            title="Edit Project"
-          >
-            <Pencil size={16} />
-            <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-              Edit Project
-            </div>
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete && onDelete(project);
-            }}
-            className="w-[34px] h-[34px] flex items-center justify-center bg-[#FEF2F2] border border-[#FECACA] rounded-[10px] text-[#EF4444] hover:text-[#DC2626] hover:border-[#FCA5A5] transition-all active:scale-90 shadow-sm relative group/btn"
-            title="Delete Project"
-          >
-            <Trash2 size={16} />
-            <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-              Delete Project
-            </div>
-          </button>
-          {availableStatuses.map((status, index) => {
-            let Icon = AlertCircle;
-            let btnClass = "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300";
-            if (status === "In Progress") {
-              Icon = PlayCircle;
-              btnClass = "bg-[#FFFbeb] text-[#D97706] border-[#FDE68A] hover:bg-[#FEF3C7] hover:border-[#FCD34D]";
-            } else if (status === "Completed") {
-              Icon = CheckCircle;
-              btnClass = "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0] hover:bg-[#D1FAE5] hover:border-[#6EE7B7]";
-            } else if (status === "Hold") {
-              Icon = PauseCircle;
-              btnClass = "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA] hover:bg-[#FEE2E2] hover:border-[#FCA5A5]";
-            } else if (status === "Planning" || status === "Pending") {
-              Icon = AlertCircle;
-              btnClass = "bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE] hover:bg-[#DBEAFE] hover:border-[#93C5FD]";
-            }
-
-            const isLast = index === availableStatuses.length - 1;
-
-            return (
-              <button
-                key={status}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleStatusUpdate(status);
-                }}
-                className={`w-[34px] h-[34px] flex items-center justify-center border rounded-[10px] transition-all active:scale-90 shadow-sm relative group/btn ${btnClass}`}
-                title={`Move to ${status}`}
-              >
-                <Icon size={16} />
-                <div className={`absolute bottom-[calc(100%+8px)] ${isLast ? "right-0" : "left-1/2 -translate-x-1/2"} opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md`}>
-                  Move to {status}
-                </div>
-              </button>
-            );
-          })}
-        </div>
       </td>
     </tr>
   );
@@ -380,6 +313,10 @@ const ProjectBoard = ({
   const [projectToDelete, setProjectToDelete] = useState(null);
   const { searchTerm, setSearchTerm } = useSearch(setCurrentPage);
   const [isFilterPopupOpen, setIsFilterPopupOpen] = useState(false);
+  const [sortBy, setSortBy] = useState("newest");
+  const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
+  const sortButtonRef = useRef(null);
+  const [sortDropdownStyle, setSortDropdownStyle] = useState({});
   const COLUMNS =
     selectedCategory === 1
       ? TECH_COLUMNS
@@ -460,10 +397,31 @@ const ProjectBoard = ({
   }, [isFilterPopupOpen]);
 
   useEffect(() => {
+    if (isSortDropdownOpen && sortButtonRef.current) {
+      const rect = sortButtonRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const width = Math.max(rect.width, 230);
+      const left = Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16));
+      setSortDropdownStyle({
+        position: "fixed",
+        left: `${left}px`,
+        width: `${width}px`,
+        zIndex: 100001,
+        ...(openUp
+          ? { bottom: `${window.innerHeight - rect.top + 8}px`, maxHeight: `${Math.min(300, spaceAbove)}px` }
+          : { top: `${rect.bottom + 8}px`, maxHeight: `${Math.min(300, spaceBelow)}px` }),
+      });
+    }
+  }, [isSortDropdownOpen]);
+
+  useEffect(() => {
     const handleScrollResize = () => {
       if (isFilterPopupOpen) setIsFilterPopupOpen(false);
+      if (isSortDropdownOpen) setIsSortDropdownOpen(false);
     };
-    if (isFilterPopupOpen) {
+    if (isFilterPopupOpen || isSortDropdownOpen) {
       window.addEventListener("scroll", handleScrollResize, true);
       window.addEventListener("resize", handleScrollResize);
     }
@@ -471,7 +429,7 @@ const ProjectBoard = ({
       window.removeEventListener("scroll", handleScrollResize, true);
       window.removeEventListener("resize", handleScrollResize);
     }
-  }, [isFilterPopupOpen]);
+  }, [isFilterPopupOpen, isSortDropdownOpen]);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -520,6 +478,41 @@ const ProjectBoard = ({
       matchedClient?.name?.toLowerCase().includes(query);
     return matchesStatus && matchesCategory && matchesPriority && matchesSearch;
   }).sort((a, b) => {
+    if (sortBy === "oldest") {
+      const idA = parseInt(a.id, 10) || 0;
+      const idB = parseInt(b.id, 10) || 0;
+      if (idA && idB) return idA - idB;
+      if (!a.onboardingDate && !b.onboardingDate) return 0;
+      if (!a.onboardingDate) return 1;
+      if (!b.onboardingDate) return -1;
+      return new Date(a.onboardingDate).getTime() - new Date(b.onboardingDate).getTime();
+    }
+    if (sortBy === "deadline_asc") {
+      if (!a.deadline && !b.deadline) return 0;
+      if (!a.deadline) return 1;
+      if (!b.deadline) return -1;
+      return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+    }
+    if (sortBy === "deadline_desc") {
+      if (!a.deadline && !b.deadline) return 0;
+      if (!a.deadline) return 1;
+      if (!b.deadline) return -1;
+      return new Date(b.deadline).getTime() - new Date(a.deadline).getTime();
+    }
+    if (sortBy === "priority") {
+      const priorityRank = { critical: 0, high: 1, medium: 2, low: 3 };
+      const rA = priorityRank[(a.priority || "").toLowerCase()] ?? 4;
+      const rB = priorityRank[(b.priority || "").toLowerCase()] ?? 4;
+      if (rA !== rB) return rA - rB;
+    }
+    if (sortBy === "name_asc") {
+      return (a.name || a.projectName || "").toLowerCase().localeCompare((b.name || b.projectName || "").toLowerCase());
+    }
+    if (sortBy === "name_desc") {
+      return (b.name || b.projectName || "").toLowerCase().localeCompare((a.name || a.projectName || "").toLowerCase());
+    }
+
+    // Default ("newest")
     const idA = parseInt(a.id, 10) || 0;
     const idB = parseInt(b.id, 10) || 0;
     if (idA && idB) return idB - idA;
@@ -687,23 +680,15 @@ const ProjectBoard = ({
                 <span>Sync HR Portal</span>
               </button>
             )}
-            <button
-              onClick={() => { setEditingProject(null); setShowAddModal(true); }}
-              className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-[#18254D] text-white rounded-2xl hover:bg-slate-800 transition-all text-[13px] font-bold tracking-wider shadow-lg active:scale-95 group"
-            >
-              <Plus
-                size={16}
-                strokeWidth={2.5}
-                className="group-hover:rotate-90 transition-transform"
-              />
-              Add New Project
-            </button>
           </div>
         </div>
 
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveStage("All")}
+            className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0">
                 <Briefcase className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -718,7 +703,10 @@ const ProjectBoard = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveStage("In Progress")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-amber-50 text-amber-500 shrink-0">
                 <Clock className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -733,7 +721,10 @@ const ProjectBoard = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveStage("Hold")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-rose-50 text-rose-500 shrink-0">
                 <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -748,7 +739,10 @@ const ProjectBoard = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveStage("Completed")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-emerald-50 text-emerald-500 shrink-0">
                 <CheckCircle className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -766,7 +760,7 @@ const ProjectBoard = ({
         </div>
 
         {/* Control Bar */}
-        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm relative z-[60]">
+        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] relative z-[60]">
           <div className="flex flex-col md:flex-row md:justify-between gap-2 w-full items-center">
             {/* 1. Search Bar */}
             <div className="relative w-full md:w-64 flex-none transition-all duration-300">
@@ -783,8 +777,68 @@ const ProjectBoard = ({
               />
             </div>
 
-            {/* 2. Filters Button */}
-            <div className="relative w-full md:w-auto flex-none" ref={filterButtonRef}>
+            {/* 2. Sort By & Filters Buttons */}
+            <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto flex-none shrink-0">
+              {/* Sort By Button */}
+              <div className="relative w-full sm:w-auto flex-none" ref={sortButtonRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
+                  className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-xl text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
+                    sortBy !== "newest"
+                      ? "bg-indigo-50 border-indigo-500 text-indigo-600"
+                      : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
+                  }`}
+                >
+                  <ArrowUpDown size={14} className={sortBy !== "newest" ? "text-indigo-600" : "text-slate-400"} />
+                  <span>SORT BY</span>
+                  <ChevronDown size={14} className={`transition-transform duration-300 ${isSortDropdownOpen ? "rotate-180" : ""}`} />
+                </button>
+
+                {isSortDropdownOpen && createPortal(
+                  <>
+                    <div className="fixed inset-0 z-[100000]" onClick={() => setIsSortDropdownOpen(false)} />
+                    <div
+                      className="bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-pop"
+                      style={sortDropdownStyle}
+                    >
+                      <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 shrink-0">
+                        <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Sort Projects</p>
+                      </div>
+                      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
+                        {[
+                          { value: "newest", label: "Newest First" },
+                          { value: "oldest", label: "Oldest First" },
+                          { value: "deadline_asc", label: "Deadline (Earliest)" },
+                          { value: "deadline_desc", label: "Deadline (Latest)" },
+                          { value: "priority", label: "Priority (Critical → Low)" },
+                          { value: "name_asc", label: "Name (A–Z)" },
+                          { value: "name_desc", label: "Name (Z–A)" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setSortBy(opt.value);
+                              setCurrentPage(1);
+                              setIsSortDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 text-xs font-semibold tracking-wider transition-all rounded-xl flex items-center justify-between ${sortBy === opt.value ? "bg-indigo-50 text-indigo-700" : "text-[#18254D] hover:bg-slate-50"}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <ArrowUpDown size={12} className="shrink-0 text-slate-400" />
+                              <span>{opt.label}</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>,
+                  document.body
+                )}
+              </div>
+
+              <div className="relative w-full sm:w-auto flex-none" ref={filterButtonRef}>
               <button
                 onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
                 className={`w-full md:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-xl text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
@@ -903,6 +957,7 @@ const ProjectBoard = ({
                 </>,
                   document.body,
                 )}
+              </div>
             </div>
           </div>
         </div>
@@ -941,7 +996,7 @@ const ProjectBoard = ({
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
+        <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] overflow-hidden w-full">
           <div className="w-full">
             <table className="w-full border-collapse table-fixed">
               <thead className="bg-slate-50/50">
@@ -961,11 +1016,8 @@ const ProjectBoard = ({
                   <th className="w-[12%] px-4 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 whitespace-nowrap">
                     Deadline
                   </th>
-                  <th className="w-[10%] px-4 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 whitespace-nowrap">
+                  <th className="w-[10%] px-4 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 last:border-r last:rounded-r-xl whitespace-nowrap">
                     Created By
-                  </th>
-                  <th className="w-[18%] px-4 py-5 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest border-y border-slate-100 last:border-r last:rounded-r-xl whitespace-nowrap">
-                    Actions
                   </th>
                 </tr>
               </thead>
@@ -984,7 +1036,7 @@ const ProjectBoard = ({
                 ))}
                 {loading && currentProjects.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-10 py-24 text-center">
+                    <td colSpan={6} className="px-10 py-24 text-center">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Loader2 size={28} className="animate-spin text-indigo-600 mb-2" />
                         <p className="text-[13px] font-bold text-[#18254D] tracking-wider">
@@ -996,7 +1048,7 @@ const ProjectBoard = ({
                 )}
                 {!loading && filteredProjects.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-10 py-32 text-center">
+                    <td colSpan={6} className="px-10 py-32 text-center">
                       <div className="text-slate-300 p-4 rounded-xl mb-4 flex items-center justify-center mx-auto">
                         <Briefcase size={32} strokeWidth={1.5} />
                       </div>
@@ -1083,92 +1135,12 @@ const ProjectBoard = ({
                   <button onClick={(e) => { e.stopPropagation(); onSelectProject && onSelectProject(project); }} className="flex items-center gap-1 text-[12px] font-bold text-indigo-600 uppercase tracking-widest hover:text-indigo-700 transition-colors min-w-0">
                     <span className="truncate">View Details</span> <ChevronRight size={14} className="shrink-0" />
                   </button>
-                  <div className="flex items-center gap-2 shrink-0 ml-2" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleEditProject(project);
-                      }}
-                      className="w-[34px] h-[34px] flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100 rounded-[10px] hover:bg-blue-100 transition-all active:scale-90 shadow-sm relative group/btn"
-                      title="Edit Project"
-                    >
-                      <Pencil size={16} />
-                      <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-                        Edit Project
-                      </div>
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setProjectToDelete(project);
-                      }}
-                      className="w-[34px] h-[34px] flex items-center justify-center bg-[#FEF2F2] border border-[#FECACA] rounded-[10px] text-[#EF4444] hover:text-[#DC2626] hover:border-[#FCA5A5] transition-all active:scale-90 shadow-sm relative group/btn"
-                      title="Delete Project"
-                    >
-                      <Trash2 size={16} />
-                      <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-                        Delete Project
-                      </div>
-                    </button>
-                    {getAvailableStatuses(project.status).map((status, index, arr) => {
-                      let Icon = AlertCircle;
-                      let btnClass = "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300";
-                      if (status === "In Progress") {
-                        Icon = PlayCircle;
-                        btnClass = "bg-[#FFFbeb] text-[#D97706] border-[#FDE68A] hover:bg-[#FEF3C7] hover:border-[#FCD34D]";
-                      } else if (status === "Completed") {
-                        Icon = CheckCircle;
-                        btnClass = "bg-[#ECFDF5] text-[#059669] border-[#A7F3D0] hover:bg-[#D1FAE5] hover:border-[#6EE7B7]";
-                      } else if (status === "Hold") {
-                        Icon = PauseCircle;
-                        btnClass = "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA] hover:bg-[#FEE2E2] hover:border-[#FCA5A5]";
-                      } else if (status === "Planning" || status === "Pending") {
-                        Icon = AlertCircle;
-                        btnClass = "bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE] hover:bg-[#DBEAFE] hover:border-[#93C5FD]";
-                      }
-
-                      const handleMobileStatusUpdate = (newStatus) => {
-                        if (onUpdateProject) {
-                          let newProgress = project.progress;
-                          if (newStatus === "Live" || newStatus === "Completed") newProgress = 100;
-                          else if (newStatus === "Testing") newProgress = 75;
-                          else if (newStatus === "In Progress") newProgress = 40;
-                          else if (newStatus === "Planning" || newStatus === "Pending") newProgress = 10;
-
-                          onUpdateProject({
-                            ...project,
-                            status: newStatus,
-                            progress: newProgress,
-                          });
-                        }
-                      };
-
-                      const isLast = index === arr.length - 1;
-
-                      return (
-                        <button
-                          key={status}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMobileStatusUpdate(status);
-                          }}
-                          className={`w-[34px] h-[34px] flex items-center justify-center border rounded-[10px] transition-all active:scale-90 shadow-sm relative group/btn ${btnClass}`}
-                          title={`Move to ${status}`}
-                        >
-                          <Icon size={16} />
-                          <div className={`absolute bottom-[calc(100%+8px)] ${isLast ? "right-0" : "left-1/2 -translate-x-1/2"} opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md`}>
-                            Move to {status}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
               </div>
             );
           })}
           {filteredProjects.length === 0 && (
-            <div className="col-span-full text-center py-10 bg-white rounded-2xl border border-slate-200 shadow-sm">
+            <div className="col-span-full text-center py-10 bg-white rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)]">
               <div className="text-slate-300 p-4 rounded-xl mb-4 flex items-center justify-center mx-auto"><Briefcase size={32} strokeWidth={1.5} /></div>
               <p className="text-[13px] font-bold text-[#18254D] tracking-wider">No Projects Found</p>
             </div>
@@ -1185,9 +1157,41 @@ const ProjectBoard = ({
               <ChevronLeft size={17} strokeWidth={2.75} />
             </button>
             <div className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded-full shadow-sm mx-2">
-              <span className="text-[12px] font-bold text-slate-500 tracking-widest px-2">
-                {currentPage} / {totalPages}
-              </span>
+              {[...Array(totalPages)].map((_, i) => {
+                const pageNum = i + 1;
+                if (
+                  totalPages > 7 &&
+                  pageNum !== 1 &&
+                  pageNum !== totalPages &&
+                  Math.abs(pageNum - currentPage) > 1
+                ) {
+                  if (pageNum === 2 || pageNum === totalPages - 1) {
+                    return (
+                      <span
+                        key={`ellipsis-${pageNum}`}
+                        className="text-slate-350 px-1 font-bold"
+                      >
+                        .
+                      </span>
+                    );
+                  }
+                  return null;
+                }
+
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setCurrentPage(pageNum)}
+                    className={`min-w-8 h-8 px-2 flex items-center justify-center rounded-full text-[12px] font-black transition-all duration-200 ${
+                      currentPage === pageNum
+                        ? "bg-[#18254D] text-white shadow-md shadow-slate-300 scale-110"
+                        : "text-slate-500 hover:text-[#18254D] hover:bg-[#EFF6FF]"
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
             </div>
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}

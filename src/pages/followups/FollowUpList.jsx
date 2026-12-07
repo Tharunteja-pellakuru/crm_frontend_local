@@ -698,7 +698,10 @@ const FollowUpList = ({
 
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveFilter("All")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0">
                 <LayoutGrid className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -709,7 +712,10 @@ const FollowUpList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveFilter("Overdue")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-rose-50 text-rose-500 shrink-0">
                 <AlertTriangle className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -720,7 +726,10 @@ const FollowUpList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveFilter("Today")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-amber-50 text-amber-500 shrink-0">
                 <Clock className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -731,7 +740,10 @@ const FollowUpList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveFilter("Upcoming")}
+            className="bg-white p-3 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300"
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-sky-50 text-sky-500 shrink-0">
                 <Calendar className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -745,7 +757,7 @@ const FollowUpList = ({
         </div>
 
         {/* Control Bar: Filters */}
-        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm relative z-[60]">
+        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] relative z-[60]">
           <div className="flex flex-col md:flex-row md:justify-between gap-4 w-full items-center">
             {/* Search Bar */}
             <div className="relative w-full md:w-64 flex-none transition-all duration-300">
@@ -1005,7 +1017,7 @@ const FollowUpList = ({
         {/* Mobile/Tablet Card List View */}
         <div className="lg:hidden grid grid-cols-1 gap-4 w-full">
           {filteredFollowUps.length === 0 ? (
-            <div className="col-span-1 md:col-span-2 flex flex-col items-center justify-center py-16 bg-white rounded-2xl border border-slate-200 shadow-sm w-full">
+            <div className="col-span-1 md:col-span-2 flex flex-col items-center justify-center py-16 bg-white rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] w-full">
               <Bell size={24} className="text-slate-100 mb-3" />
               <p className="text-[13px] font-bold text-primary tracking-wider">
                 No Active Tasks
@@ -1199,7 +1211,7 @@ const FollowUpList = ({
         </div>
 
         {/* Desktop View: Table List */}
-        <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
+        <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] overflow-hidden w-full">
           <div className="w-full">
             <table className="w-full border-collapse table-fixed">
               <thead>
@@ -1444,12 +1456,13 @@ const FollowUpList = ({
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-primary hover:border-primary disabled:opacity-30 disabled:hover:border-slate-200 disabled:hover:text-slate-400 transition-all shadow-sm active:scale-95"
+              aria-label="Previous page"
+              className="h-10 w-10 flex items-center justify-center rounded-full border border-[#DBEAFE] bg-white text-[#3B82F6] shadow-sm transition-all duration-200 hover:bg-[#EFF6FF] hover:border-[#93C5FD] hover:text-[#2563EB] active:scale-95 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-300 disabled:hover:bg-slate-100 disabled:hover:border-slate-200 disabled:hover:text-slate-300"
             >
-              <ChevronLeft size={16} strokeWidth={2.5} />
+              <ChevronLeft size={17} strokeWidth={2.75} />
             </button>
 
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-2xl shadow-inner mx-2">
+            <div className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded-full shadow-sm mx-2">
               {[...Array(totalPages)].map((_, i) => {
                 const pageNum = i + 1;
                 if (
@@ -1462,7 +1475,7 @@ const FollowUpList = ({
                     return (
                       <span
                         key={pageNum}
-                        className="text-slate-300 px-1 font-bold"
+                        className="text-slate-350 px-1 font-bold"
                       >
                         .
                       </span>
@@ -1475,10 +1488,10 @@ const FollowUpList = ({
                   <button
                     key={pageNum}
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`min-w-[32px] h-8 flex items-center justify-center rounded-lg text-sm font-black transition-all ${
+                    className={`min-w-8 h-8 px-2 flex items-center justify-center rounded-full text-[12px] font-black transition-all duration-200 ${
                       currentPage === pageNum
-                        ? "bg-[#18254D] text-white shadow-lg shadow-slate-300 scale-110"
-                        : "text-slate-400 hover:text-primary hover:bg-white"
+                        ? "bg-[#18254D] text-white shadow-md shadow-slate-300 scale-110"
+                        : "text-slate-500 hover:text-[#18254D] hover:bg-[#EFF6FF]"
                     }`}
                   >
                     {pageNum}
@@ -1490,9 +1503,10 @@ const FollowUpList = ({
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-primary hover:border-primary disabled:opacity-30 disabled:hover:border-slate-200 disabled:hover:text-slate-400 transition-all shadow-sm active:scale-95"
+              aria-label="Next page"
+              className="h-10 w-10 flex items-center justify-center rounded-full border border-[#DBEAFE] bg-white text-[#3B82F6] shadow-sm transition-all duration-200 hover:bg-[#EFF6FF] hover:border-[#93C5FD] hover:text-[#2563EB] active:scale-95 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-300 disabled:hover:bg-slate-100 disabled:hover:border-slate-200 disabled:hover:text-slate-300"
             >
-              <ChevronRight size={16} strokeWidth={2.5} />
+              <ChevronRight size={17} strokeWidth={2.75} />
             </button>
           </div>
         )}

@@ -6,22 +6,17 @@ import { useEffect } from 'react';
  */
 export const useScrollLock = (isLocked) => {
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || !isLocked) return;
 
-    const originalStyle = window.getComputedStyle(document.body).overflow;
-    
-    if (isLocked) {
-      document.body.style.overflow = 'hidden';
-      // Optional: Add padding to prevent layout shift if scrollbar disappears
-      document.body.style.paddingRight = 'var(--scrollbar-width, 0px)';
-    } else {
-      document.body.style.overflow = 'auto';
-      document.body.style.paddingRight = '0px';
-    }
+    const originalOverflow = document.body.style.overflow;
+    const originalPaddingRight = document.body.style.paddingRight;
+
+    document.body.style.overflow = 'hidden';
+    document.body.style.paddingRight = 'var(--scrollbar-width, 0px)';
 
     return () => {
-      document.body.style.overflow = originalStyle;
-      document.body.style.paddingRight = '0px';
+      document.body.style.overflow = originalOverflow;
+      document.body.style.paddingRight = originalPaddingRight;
     };
   }, [isLocked]);
 };

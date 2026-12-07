@@ -19,7 +19,7 @@ function StatCard({ title, value, trend, trendUp, badge, icon, description, dela
   return (
     <div
       onClick={onClick}
-      className={`bg-[#FFFFFF] p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300 relative animate-fade-in-up flex flex-col justify-between hover:z-[60] ${onClick ? "cursor-pointer" : ""}`}
+      className={`bg-[#FFFFFF] p-4 sm:p-5 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300 relative animate-fade-in-up flex flex-col justify-between hover:z-[60] ${onClick ? "cursor-pointer" : ""}`}
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className="flex justify-between items-start mb-4">
@@ -361,7 +361,7 @@ function EmployeeAnalytics({ enquiries = [], leads = [], clients = [], projects 
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Follow-up Status Chart / Stats */}
-            <div className="bg-[#FFFFFF] p-6 rounded-2xl shadow-sm border border-slate-200 lg:col-span-1">
+            <div className="bg-[#FFFFFF] p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 lg:col-span-1">
               <h3 className="text-lg font-bold text-[#18254D] mb-6 flex items-center gap-2">
                 <BellRing size={20} className="text-blue-500" /> Follow-ups Overview
               </h3>
@@ -404,7 +404,7 @@ function EmployeeAnalytics({ enquiries = [], leads = [], clients = [], projects 
             </div>
 
             {/* Conversion Details / Funnel */}
-            <div className="bg-[#FFFFFF] p-6 rounded-2xl shadow-sm border border-slate-200 lg:col-span-2">
+            <div className="bg-[#FFFFFF] p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 lg:col-span-2">
               <h3 className="text-lg font-bold text-[#18254D] mb-6 flex items-center gap-2">
                 <ArrowUpRight size={20} className="text-green-500" /> Conversion Metrics
               </h3>

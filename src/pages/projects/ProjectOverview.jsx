@@ -133,8 +133,9 @@ const ProjectOverview = ({
     }
   };
 
+  const effectiveCurrency = project?.currency || client?.currency;
   const currencySymbol =
-    commonCurrencies.find((c) => c.code === client?.currency)?.symbol || "₹";
+    commonCurrencies.find((c) => c.code === effectiveCurrency)?.symbol || "₹";
 
   const CustomDropdown = ({ label, value, options, field, icon: Icon }) => (
     <div className="space-y-1 relative w-full">
@@ -182,7 +183,10 @@ const ProjectOverview = ({
 
   // ─── STRICT REAL-DATA EXTRACTION (NO DUMMY DATA) ───
   // Client details
-  const rawClientName = client?.name || project?.client || project?.clientName || "";
+  const rawClientName =
+    client?.contact_person && client.contact_person.trim()
+      ? client.contact_person
+      : client?.name || project?.client || project?.clientName || "";
   const clientName =
     rawClientName &&
     rawClientName.trim().toLowerCase() !== "client" &&
@@ -241,6 +245,16 @@ const ProjectOverview = ({
 
   return (
     <div className="w-full h-full relative space-y-6 pb-12">
+      {/* Page Heading */}
+      <div className="max-w-2xl">
+        <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold text-primary tracking-tight mb-2">
+          Project Details
+        </h2>
+        <p className="text-xs md:text-sm text-textMuted font-medium leading-relaxed">
+          View and manage project scope, milestones, budget, and linked stakeholders.
+        </p>
+      </div>
+
       {/* Breadcrumbs */}
       <div className="flex items-center gap-2 text-[13px] font-medium text-slate-400 mb-6">
         <button onClick={onBack} className="hover:text-blue-500 transition-colors">
@@ -353,7 +367,7 @@ const ProjectOverview = ({
       {/* KPI Top Row: Displays all standard KPI metrics, showing "-" if null or empty */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
         {/* Budget */}
-        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="p-2 sm:p-3 rounded-full bg-emerald-50 text-emerald-500 shrink-0 w-9 h-9 sm:w-12 sm:h-12 flex items-center justify-center">
               <span className="text-[14px] sm:text-[16px] font-bold leading-none">{currencySymbol}</span>
@@ -363,14 +377,14 @@ const ProjectOverview = ({
               {isEditing ? (
                 <input
                   type="text"
-                  value={formatBudget(formData.budget, client?.currency)}
+                  value={formatBudget(formData.budget, effectiveCurrency)}
                   onChange={(e) => setFormData({ ...formData, budget: parseBudget(e.target.value) })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 mt-1 text-lg sm:text-xl font-bold text-[#18254D] outline-none focus:border-blue-400"
                 />
               ) : (
                 <p className="text-[13px] sm:text-[15px] font-bold text-[#18254D] leading-none mt-1">
                   {formData.budget && Number(formData.budget) > 0
-                    ? `${currencySymbol}${formatBudget(formData.budget, client?.currency)}`
+                    ? `${currencySymbol}${formatBudget(formData.budget, effectiveCurrency)}`
                     : "-"}
                 </p>
               )}
@@ -379,7 +393,7 @@ const ProjectOverview = ({
         </div>
 
         {/* Status */}
-        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0">
               <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -405,7 +419,7 @@ const ProjectOverview = ({
         </div>
 
         {/* Priority */}
-        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="p-2 sm:p-3 rounded-full bg-orange-50 text-orange-500 shrink-0">
               <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -431,7 +445,7 @@ const ProjectOverview = ({
         </div>
 
         {/* Category */}
-        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div className="bg-white p-4 sm:p-5 lg:p-6 rounded-2xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="p-2 sm:p-3 rounded-full bg-purple-50 text-purple-500 shrink-0">
               <Briefcase className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -462,7 +476,7 @@ const ProjectOverview = ({
         {/* Left Column Wrapper */}
         <div className="contents lg:flex lg:flex-col lg:w-2/3 lg:gap-6">
           {/* Main Details */}
-          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm border border-slate-200 order-1 lg:order-none w-full flex-1 flex flex-col">
+          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 order-1 lg:order-none w-full flex-1 flex flex-col">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center">
                 <Info size={16} />
@@ -537,7 +551,7 @@ const ProjectOverview = ({
           </div>
 
           {/* Documents */}
-          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm border border-slate-200 order-4 lg:order-none w-full">
+          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 order-4 lg:order-none w-full">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-8 h-8 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center">
                 <FileText size={16} />
@@ -610,7 +624,7 @@ const ProjectOverview = ({
         {/* Right Column Wrapper */}
         <div className="contents lg:flex lg:flex-col lg:w-1/3 lg:gap-6">
           {/* Timeline Card */}
-          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm border border-slate-200 order-2 lg:order-none w-full">
+          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 order-2 lg:order-none w-full">
             <div className="flex items-center gap-3 mb-8">
               <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center">
                 <Clock size={16} />
@@ -678,7 +692,7 @@ const ProjectOverview = ({
           </div>
 
           {/* Stakeholders Card */}
-          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-sm border border-slate-200 order-3 lg:order-none w-full flex-1 flex flex-col justify-between">
+          <div className="bg-white rounded-2xl p-5 lg:p-6 shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 order-3 lg:order-none w-full flex-1 flex flex-col justify-between">
             {/* Client Section */}
             <div>
               <div className="flex items-center gap-3 mb-6">

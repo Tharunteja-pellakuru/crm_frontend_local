@@ -317,3 +317,45 @@
       animation: shimmer 2s infinite;
     }
   }
+
+  /* Pill-rounded buttons across all pages (excluding form select triggers & dropdown list options) */
+  button:not(.rounded-none):not([class*="text-left"]):not([class*="justify-between"]),
+  input[type="button"]:not(.rounded-none),
+  input[type="submit"]:not(.rounded-none),
+  input[type="reset"]:not(.rounded-none) {
+    border-radius: 9999px !important;
+  }
+
+  /* Replace navy/primary blue buttons with logo green across all pages */
+  button[class*="bg-[#18254D]"],
+  button[class*="bg-primary"],
+  input[type="button"][class*="bg-[#18254D]"],
+  input[type="submit"][class*="bg-[#18254D]"],
+  input[type="button"][class*="bg-primary"],
+  input[type="submit"][class*="bg-primary"] {
+    background-color: #56B82F !important;
+  }
+
+  button[class*="bg-[#18254D]"]:hover,
+  button[class*="bg-primary"]:hover,
+  input[type="button"][class*="bg-[#18254D]"]:hover,
+  input[type="submit"][class*="bg-[#18254D]"]:hover,
+  input[type="button"][class*="bg-primary"]:hover,
+  input[type="submit"][class*="bg-primary"]:hover {
+    background-color: #499F27 !important;
+  }
+
+  /* Replace dropdown top header navy blue with logo green across all pages */
+  div[class*="bg-[#18254D]"][class*="px-4"][class*="py-2"] {
+    background-color: #56B82F !important;
+  }
+
+  div[class*="bg-[#18254D]"][class*="px-4"][class*="py-2"] p {
+    color: #ffffff !important;
+  }
+
+  /* Replace indigo active highlight in dropdown options with green shade */
+  button[class*="text-left"][class*="bg-indigo-50"] {
+    background-color: #F0FDF4 !important;
+    color: #15803D !important;
+  }

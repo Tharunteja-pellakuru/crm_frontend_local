@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { useSearch } from "../../hooks/useSearch";
+import { ACQUISITIONS_API, DEFAULT_ACQUISITION_SOURCES } from "../../constants/config";
 import {
   Search,
   Filter,
@@ -171,6 +172,22 @@ const LeadList = ({
   }, [isFilterPopupOpen, updateFilterPopupPosition]);
 
   const [sortBy, setSortBy] = useState("priority");
+  const [sourceOptions, setSourceOptions] = useState(DEFAULT_ACQUISITION_SOURCES);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch(ACQUISITIONS_API)
+      .then((r) => r.json())
+      .then((res) => {
+        if (isMounted && Array.isArray(res?.data) && res.data.length > 0) {
+          setSourceOptions(res.data.map((a) => a.name).filter(Boolean));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
   const sortButtonRef = useRef(null);
   const [sortDropdownStyle, setSortDropdownStyle] = useState({});
@@ -817,7 +834,10 @@ const LeadList = ({
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* FIX: added min-w-0 on inner text div of every stat card to prevent overflow at 320px */}
-          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setLeadTypeFilter("All")}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${leadTypeFilter === "All" ? "border-[#56B82F] ring-2 ring-[#56B82F]/20" : "border-slate-200"}`}
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0"><Briefcase className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
@@ -826,7 +846,10 @@ const LeadList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setLeadTypeFilter("Hot")}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${leadTypeFilter === "Hot" ? "border-rose-400 ring-2 ring-rose-400/20" : "border-slate-200"}`}
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-rose-50 text-rose-500 shrink-0"><Flame className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
@@ -835,7 +858,10 @@ const LeadList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setLeadTypeFilter("Warm")}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${leadTypeFilter === "Warm" ? "border-amber-400 ring-2 ring-amber-400/20" : "border-slate-200"}`}
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-amber-50 text-amber-500 shrink-0"><Sun className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
@@ -844,7 +870,10 @@ const LeadList = ({
               </div>
             </div>
           </div>
-          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setLeadTypeFilter("Cold")}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${leadTypeFilter === "Cold" ? "border-sky-400 ring-2 ring-sky-400/20" : "border-slate-200"}`}
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-sky-50 text-sky-500 shrink-0"><Snowflake className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
@@ -856,7 +885,7 @@ const LeadList = ({
         </div>
 
         {/* Control Bar */}
-        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm relative z-[60]">
+        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] relative z-[60]">
           <div className="flex flex-col md:flex-row md:justify-between gap-2 w-full items-center">
             <div className="relative w-full md:w-64 flex-none transition-all duration-300">
               <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -1020,8 +1049,8 @@ const LeadList = ({
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
-          <div className="w-full">
+        <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] overflow-hidden w-full">
+          <div className="w-full overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="bg-slate-50/50">
@@ -1100,10 +1129,12 @@ const LeadList = ({
                                     setOnboardingData({
                                       name: lead.name,
                                       clientName: lead.name,
+                                      country_code: lead.country_code || lead.countryCode || "",
                                       phone: lead.phone,
                                       clientNumber: lead.phone,
                                       email: lead.email,
                                       address: lead.address || "",
+                                      acquisition: lead.source || lead.acquisition || "",
                                       state: lead.state || "",
                                       currency: lead.currency || countryCurrency || "INR",
                                       budget: lead.budget || lead.estimated_budget || "",
@@ -1256,10 +1287,12 @@ const LeadList = ({
                               setOnboardingData({
                                 name: lead.name,
                                 clientName: lead.name,
+                                country_code: lead.country_code || lead.countryCode || "",
                                 phone: lead.phone,
                                 clientNumber: lead.phone,
                                 email: lead.email,
                                 address: lead.address || "",
+                                acquisition: lead.source || lead.acquisition || "",
                                 state: lead.state || "",
                                 currency: lead.currency || countryCurrency || "INR",
                                 budget: lead.budget || lead.estimated_budget || "",
@@ -1306,7 +1339,7 @@ const LeadList = ({
             );
           })}
           {filteredLeads.length === 0 && (
-            <div className="col-span-full text-center py-10 bg-white rounded-2xl border border-slate-200 shadow-sm">
+            <div className="col-span-full text-center py-10 bg-white rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)]">
               <div className="text-slate-300 p-4 rounded-xl mb-4 flex items-center justify-center mx-auto"><UserX size={32} strokeWidth={1.5} /></div>
               <p className="text-[13px] font-bold text-primary tracking-wider">No Active Leads</p>
             </div>
@@ -1317,25 +1350,60 @@ const LeadList = ({
         {/* FIX: added overflow-x-auto so pagination doesn't break layout on very small screens */}
         {totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 mt-8 mb-4 overflow-x-auto px-2">
-            <button onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-primary hover:border-primary disabled:opacity-30 disabled:hover:border-slate-200 disabled:hover:text-slate-400 transition-all shadow-sm active:scale-95 shrink-0">
-              <ChevronLeft size={16} strokeWidth={2.5} />
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              aria-label="Previous page"
+              className="h-10 w-10 flex items-center justify-center rounded-full border border-[#DBEAFE] bg-white text-[#3B82F6] shadow-sm transition-all duration-200 hover:bg-[#EFF6FF] hover:border-[#93C5FD] hover:text-[#2563EB] active:scale-95 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-300 disabled:hover:bg-slate-100 disabled:hover:border-slate-200 disabled:hover:text-slate-300 shrink-0"
+            >
+              <ChevronLeft size={17} strokeWidth={2.75} />
             </button>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-2xl shadow-inner mx-2">
+
+            <div className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded-full shadow-sm mx-2">
               {[...Array(totalPages)].map((_, i) => {
                 const pageNum = i + 1;
-                if (totalPages > 7 && pageNum !== 1 && pageNum !== totalPages && Math.abs(pageNum - currentPage) > 1) {
-                  if (pageNum === 2 || pageNum === totalPages - 1) return <span key={`ellipsis-${pageNum}`} className="text-slate-300 px-1 font-bold">…</span>;
+                if (
+                  totalPages > 7 &&
+                  pageNum !== 1 &&
+                  pageNum !== totalPages &&
+                  Math.abs(pageNum - currentPage) > 1
+                ) {
+                  if (pageNum === 2 || pageNum === totalPages - 1) {
+                    return (
+                      <span
+                        key={`ellipsis-${pageNum}`}
+                        className="text-slate-350 px-1 font-bold"
+                      >
+                        .
+                      </span>
+                    );
+                  }
                   return null;
                 }
+
                 return (
-                  <button key={pageNum} onClick={() => setCurrentPage(pageNum)} className={`min-w-[32px] h-8 flex items-center justify-center rounded-lg text-sm font-black transition-all ${currentPage === pageNum ? "bg-[#18254D] text-white shadow-lg shadow-slate-300 scale-110" : "text-slate-400 hover:text-primary hover:bg-white"}`}>
+                  <button
+                    key={pageNum}
+                    onClick={() => setCurrentPage(pageNum)}
+                    className={`min-w-8 h-8 px-2 flex items-center justify-center rounded-full text-[12px] font-black transition-all duration-200 ${
+                      currentPage === pageNum
+                        ? "bg-[#18254D] text-white shadow-md shadow-slate-300 scale-110"
+                        : "text-slate-500 hover:text-[#18254D] hover:bg-[#EFF6FF]"
+                    }`}
+                  >
                     {pageNum}
                   </button>
                 );
               })}
             </div>
-            <button onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-400 hover:text-primary hover:border-primary disabled:opacity-30 disabled:hover:border-slate-200 disabled:hover:text-slate-400 transition-all shadow-sm active:scale-95 shrink-0">
-              <ChevronRight size={16} strokeWidth={2.5} />
+
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              aria-label="Next page"
+              className="h-10 w-10 flex items-center justify-center rounded-full border border-[#DBEAFE] bg-white text-[#3B82F6] shadow-sm transition-all duration-200 hover:bg-[#EFF6FF] hover:border-[#93C5FD] hover:text-[#2563EB] active:scale-95 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-300 disabled:hover:bg-slate-100 disabled:hover:border-slate-200 disabled:hover:text-slate-300 shrink-0"
+            >
+              <ChevronRight size={17} strokeWidth={2.75} />
             </button>
           </div>
         )}
@@ -1439,75 +1507,25 @@ const LeadList = ({
                           className="fixed inset-0 z-[80]"
                           onClick={() => setIsAddSourceDropdownOpen(false)}
                         />
-                        <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-bottom">
-                          <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
+                        <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-bottom max-h-56 overflow-y-auto custom-scrollbar">
+                          <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0 z-10">
                             <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
                               Select Source
                             </p>
                           </div>
-                          {/* Meta Ad */}
-                          <button
-                            type="button"
-                            onClick={() => { setFormData({ ...formData, source: "Meta Ad (Insta/FB)" }); setIsAddSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "Meta Ad (Insta/FB)" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" fill="#E1306C"/>
-                              </svg>
-                              <span>Meta Ad (Insta/FB)</span>
-                            </div>
-                          </button>
-
-                          {/* LinkedIn */}
-                          <button
-                            type="button"
-                            onClick={() => { setFormData({ ...formData, source: "LinkedIn" }); setIsAddSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "LinkedIn" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" fill="#0077B5"/>
-                              </svg>
-                              <span>LinkedIn</span>
-                            </div>
-                          </button>
-
-                          {/* Referral */}
-                          <button
-                            type="button"
-                            onClick={() => { setFormData({ ...formData, source: "Referral" }); setIsAddSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "Referral" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <UserPlus size={13} className="text-[#8B5CF6]" />
-                              <span>Referral</span>
-                            </div>
-                          </button>
-
-                          {/* Selyst */}
-                          <button
-                            type="button"
-                            onClick={() => { setFormData({ ...formData, source: "Selyst" }); setIsAddSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "Selyst" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <Globe size={13} className="text-[#F97316]" />
-                              <span>Selyst</span>
-                            </div>
-                          </button>
-
-                          {/* eParivartan */}
-                          <button
-                            type="button"
-                            onClick={() => { setFormData({ ...formData, source: "eParivartan" }); setIsAddSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "eParivartan" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <img src={ParivartanLeaf} alt="eParivartan" className="w-3.5 h-3.5 object-contain rounded-sm" />
-                              <span>eParivartan</span>
-                            </div>
-                          </button>
+                          {sourceOptions.map((src) => (
+                            <button
+                              key={`add-lead-source-${src}`}
+                              type="button"
+                              onClick={() => { setFormData({ ...formData, source: src }); setIsAddSourceDropdownOpen(false); }}
+                              className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === src ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                {getSourceIcon(src)}
+                                <span>{src}</span>
+                              </div>
+                            </button>
+                          ))}
                         </div>
                       </>
                     )}
@@ -1677,75 +1695,25 @@ const LeadList = ({
                           className="fixed inset-0 z-[80]"
                           onClick={() => setIsEditSourceDropdownOpen(false)}
                         />
-                        <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-bottom">
-                          <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
+                        <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-bottom max-h-56 overflow-y-auto custom-scrollbar">
+                          <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0 z-10">
                             <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
                               Select Source
                             </p>
                           </div>
-                          {/* Meta Ad */}
-                          <button
-                            type="button"
-                            onClick={() => { setEditFormData({ ...editFormData, source: "Meta Ad (Insta/FB)" }); setIsEditSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "Meta Ad (Insta/FB)" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" fill="#E1306C"/>
-                              </svg>
-                              <span>Meta Ad (Insta/FB)</span>
-                            </div>
-                          </button>
-
-                          {/* LinkedIn */}
-                          <button
-                            type="button"
-                            onClick={() => { setEditFormData({ ...editFormData, source: "LinkedIn" }); setIsEditSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "LinkedIn" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" fill="#0077B5"/>
-                              </svg>
-                              <span>LinkedIn</span>
-                            </div>
-                          </button>
-
-                          {/* Referral */}
-                          <button
-                            type="button"
-                            onClick={() => { setEditFormData({ ...editFormData, source: "Referral" }); setIsEditSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "Referral" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <UserPlus size={13} className="text-[#8B5CF6]" />
-                              <span>Referral</span>
-                            </div>
-                          </button>
-
-                          {/* Selyst */}
-                          <button
-                            type="button"
-                            onClick={() => { setEditFormData({ ...editFormData, source: "Selyst" }); setIsEditSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "Selyst" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <Globe size={13} className="text-[#F97316]" />
-                              <span>Selyst</span>
-                            </div>
-                          </button>
-
-                          {/* eParivartan */}
-                          <button
-                            type="button"
-                            onClick={() => { setEditFormData({ ...editFormData, source: "eParivartan" }); setIsEditSourceDropdownOpen(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "eParivartan" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <img src={ParivartanLeaf} alt="eParivartan" className="w-3.5 h-3.5 object-contain rounded-sm" />
-                              <span>eParivartan</span>
-                            </div>
-                          </button>
+                          {sourceOptions.map((src) => (
+                            <button
+                              key={`edit-lead-source-${src}`}
+                              type="button"
+                              onClick={() => { setEditFormData({ ...editFormData, source: src }); setIsEditSourceDropdownOpen(false); }}
+                              className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === src ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                {getSourceIcon(src)}
+                                <span>{src}</span>
+                              </div>
+                            </button>
+                          ))}
                         </div>
                       </>
                     )}

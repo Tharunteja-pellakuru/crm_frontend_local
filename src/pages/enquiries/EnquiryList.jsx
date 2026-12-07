@@ -55,7 +55,7 @@ import {
   analyzeEnquiryRelevance,
   batchAnalyzeEnquiries,
 } from "../../services/aiService";
-import { BASE_URL } from "../../constants/config";
+import { BASE_URL, ACQUISITIONS_API, DEFAULT_ACQUISITION_SOURCES } from "../../constants/config";
 import { getAuthHeaders } from "../../utils/auth";
 
 export const SERVICE_TYPES = [
@@ -155,6 +155,22 @@ const EnquiryList = ({
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [sourceFilter, setSourceFilter] = useState("All");
+  const [sourceOptions, setSourceOptions] = useState(DEFAULT_ACQUISITION_SOURCES);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch(ACQUISITIONS_API)
+      .then((r) => r.json())
+      .then((res) => {
+        if (isMounted && Array.isArray(res?.data) && res.data.length > 0) {
+          setSourceOptions(res.data.map((a) => a.name).filter(Boolean));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   const [isFilterSourceDropdownOpen, setIsFilterSourceDropdownOpen] = useState(false);
   const [sortBy, setSortBy] = useState("newest");
   const [isFilterSortDropdownOpen, setIsFilterSortDropdownOpen] = useState(false);
@@ -903,7 +919,10 @@ const EnquiryList = ({
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* Inbox Card */}
-          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveTab("new")}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${activeTab === "new" ? "border-blue-400 ring-2 ring-blue-400/20" : "border-slate-200"}`}
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0">
                 <Mail className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -915,7 +934,10 @@ const EnquiryList = ({
             </div>
           </div>
           {/* On Hold Card */}
-          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveTab("hold")}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${activeTab === "hold" ? "border-amber-400 ring-2 ring-amber-400/20" : "border-slate-200"}`}
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-amber-50 text-amber-500 shrink-0">
                 <PauseCircle className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -927,7 +949,10 @@ const EnquiryList = ({
             </div>
           </div>
           {/* Converted Card */}
-          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveTab("converted")}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${activeTab === "converted" ? "border-green-400 ring-2 ring-green-400/20" : "border-slate-200"}`}
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-green-50 text-green-500 shrink-0">
                 <CheckCircle className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -939,7 +964,10 @@ const EnquiryList = ({
             </div>
           </div>
           {/* Dismissed Card */}
-          <div className="bg-white p-3 sm:p-5 rounded-[10px] shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+          <div
+            onClick={() => setActiveTab("dismissed")}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${activeTab === "dismissed" ? "border-rose-400 ring-2 ring-rose-400/20" : "border-slate-200"}`}
+          >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-rose-50 text-rose-500 shrink-0">
                 <UserX className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -953,7 +981,7 @@ const EnquiryList = ({
         </div>
 
         {/* Control Bar */}
-        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm relative z-[60]">
+        <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] relative z-[60]">
           <div className="flex flex-col md:flex-row gap-2 w-full items-center">
             {/* 1. Search Bar */}
             <div className="relative w-full md:w-64 flex-none transition-all duration-300 md:order-1">
@@ -1113,8 +1141,8 @@ const EnquiryList = ({
 
                         {/* Scrollable Body */}
                         <div className="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto custom-scrollbar overscroll-contain">
-                          {/* AI Settings Section - Only show in Inbox tab */}
-                          {activeTab === "new" && (
+                          {/* AI Settings Section hidden from menu */}
+                          {false && activeTab === "new" && (
                             <>
                               <div className="space-y-3">
                                 <label className="text-[10px] font-black text-slate-400 tracking-wider uppercase ml-1">
@@ -1308,7 +1336,7 @@ const EnquiryList = ({
                                       <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Source</p>
                                     </div>
                                     <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
-                                      {["All", "Meta Ad (Insta/FB)", "LinkedIn", "Referral", "Selyst", "eParivartan"].map((src) => (
+                                      {["All", ...sourceOptions].map((src) => (
                                         <button
                                           key={src}
                                           type="button"
@@ -1442,7 +1470,7 @@ const EnquiryList = ({
         </div>
 
         {/* Desktop Table View */}
-        <div className="hidden lg:block bg-white rounded-3xl border border-slate-200 shadow-sm p-4 overflow-x-auto relative">
+        <div className="hidden lg:block bg-white rounded-3xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] p-4 overflow-x-auto relative">
           <div className="min-w-[1000px]">
             <table className="w-full text-left border-separate border-spacing-y-2">
               <thead className="bg-slate-50/50">
@@ -1622,7 +1650,7 @@ const EnquiryList = ({
         {/* Mobile Card List View */}
         <div className="lg:hidden grid grid-cols-1 gap-4">
           {activeTab === "dismissed" && paginatedEnquiries.length > 0 && (
-            <div className="flex items-center justify-between bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-sm">
+            <div className="flex items-center justify-between bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)]">
               <label className="flex items-center gap-2.5 text-xs font-bold text-[#18254D] cursor-pointer">
                 <input
                   type="checkbox"
@@ -1655,7 +1683,7 @@ const EnquiryList = ({
             </div>
           )}
           {paginatedEnquiries.map((enquiry) => (
-            <div key={enquiry.id} onClick={() => { setSelectedEnquiry(enquiry); setShowDetailsModal(true); }} className="bg-white p-4 rounded-[10px] border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer">
+            <div key={enquiry.id} onClick={() => { setSelectedEnquiry(enquiry); setShowDetailsModal(true); }} className="bg-white p-4 rounded-[10px] border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] hover:shadow-md transition-all cursor-pointer">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
                   {activeTab === "dismissed" && (
@@ -1774,7 +1802,7 @@ const EnquiryList = ({
             </div>
           ))}
           {paginatedEnquiries.length === 0 && (
-            <div className="col-span-1 md:col-span-2 flex flex-col items-center justify-center py-10 bg-white rounded-3xl border border-slate-200 shadow-sm w-full">
+            <div className="col-span-1 md:col-span-2 flex flex-col items-center justify-center py-10 bg-white rounded-3xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] w-full">
               <Inbox size={22} className="text-slate-350 mb-2" />
               <p className="text-xs font-bold text-slate-400 tracking-wider uppercase">No enquiries</p>
             </div>
@@ -2002,75 +2030,25 @@ const EnquiryList = ({
                               className="fixed inset-0 z-[80]"
                               onClick={() => setIsSourceDropdownOpen(false)}
                             />
-                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top">
-                              <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top max-h-56 overflow-y-auto custom-scrollbar">
+                              <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0 z-10">
                                 <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
                                   Select Source
                                 </p>
                               </div>
-                              {/* Meta Ad */}
-                              <button
-                                type="button"
-                                onClick={() => { setFormData({ ...formData, source: "Meta Ad (Insta/FB)" }); setIsSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "Meta Ad (Insta/FB)" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" fill="#E1306C"/>
-                                  </svg>
-                                  <span>Meta Ad (Insta/FB)</span>
-                                </div>
-                              </button>
-
-                              {/* LinkedIn */}
-                              <button
-                                type="button"
-                                onClick={() => { setFormData({ ...formData, source: "LinkedIn" }); setIsSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "LinkedIn" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" fill="#0077B5"/>
-                                  </svg>
-                                  <span>LinkedIn</span>
-                                </div>
-                              </button>
-
-                              {/* Referral */}
-                              <button
-                                type="button"
-                                onClick={() => { setFormData({ ...formData, source: "Referral" }); setIsSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "Referral" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <Users size={13} className="text-[#8B5CF6]" />
-                                  <span>Referral</span>
-                                </div>
-                              </button>
-
-                              {/* Selyst */}
-                              <button
-                                type="button"
-                                onClick={() => { setFormData({ ...formData, source: "Selyst" }); setIsSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "Selyst" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <Globe size={13} className="text-[#F97316]" />
-                                  <span>Selyst</span>
-                                </div>
-                              </button>
-
-                              {/* eParivartan */}
-                              <button
-                                type="button"
-                                onClick={() => { setFormData({ ...formData, source: "eParivartan" }); setIsSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === "eParivartan" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <img src={favIcon} alt="eParivartan" className="w-3.5 h-3.5 object-contain rounded-sm" />
-                                  <span>eParivartan</span>
-                                </div>
-                              </button>
+                              {sourceOptions.map((src) => (
+                                <button
+                                  key={`add-source-${src}`}
+                                  type="button"
+                                  onClick={() => { setFormData({ ...formData, source: src }); setIsSourceDropdownOpen(false); }}
+                                  className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ formData.source === src ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
+                                >
+                                  <div className="flex items-center gap-2.5">
+                                    {getSourceIcon(src)}
+                                    <span>{src}</span>
+                                  </div>
+                                </button>
+                              ))}
                             </div>
                           </>
                         )}
@@ -2296,75 +2274,25 @@ const EnquiryList = ({
                               className="fixed inset-0 z-[80]"
                               onClick={() => setIsEditSourceDropdownOpen(false)}
                             />
-                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top">
-                              <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10">
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden z-[90] animate-pop origin-top max-h-56 overflow-y-auto custom-scrollbar">
+                              <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0 z-10">
                                 <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">
                                   Select Source
                                 </p>
                               </div>
-                              {/* Meta Ad */}
-                              <button
-                                type="button"
-                                onClick={() => { setEditFormData({ ...editFormData, source: "Meta Ad (Insta/FB)" }); setIsEditSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "Meta Ad (Insta/FB)" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" fill="#E1306C"/>
-                                  </svg>
-                                  <span>Meta Ad (Insta/FB)</span>
-                                </div>
-                              </button>
-
-                              {/* LinkedIn */}
-                              <button
-                                type="button"
-                                onClick={() => { setEditFormData({ ...editFormData, source: "LinkedIn" }); setIsEditSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "LinkedIn" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0h.003z" fill="#0077B5"/>
-                                  </svg>
-                                  <span>LinkedIn</span>
-                                </div>
-                              </button>
-
-                              {/* Referral */}
-                              <button
-                                type="button"
-                                onClick={() => { setEditFormData({ ...editFormData, source: "Referral" }); setIsEditSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "Referral" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <Users size={13} className="text-[#8B5CF6]" />
-                                  <span>Referral</span>
-                                </div>
-                              </button>
-
-                              {/* Selyst */}
-                              <button
-                                type="button"
-                                onClick={() => { setEditFormData({ ...editFormData, source: "Selyst" }); setIsEditSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "Selyst" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <Globe size={13} className="text-[#F97316]" />
-                                  <span>Selyst</span>
-                                </div>
-                              </button>
-
-                              {/* eParivartan */}
-                              <button
-                                type="button"
-                                onClick={() => { setEditFormData({ ...editFormData, source: "eParivartan" }); setIsEditSourceDropdownOpen(false); }}
-                                className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === "eParivartan" ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <img src={favIcon} alt="eParivartan" className="w-3.5 h-3.5 object-contain rounded-sm" />
-                                  <span>eParivartan</span>
-                                </div>
-                              </button>
+                              {sourceOptions.map((src) => (
+                                <button
+                                  key={`edit-source-${src}`}
+                                  type="button"
+                                  onClick={() => { setEditFormData({ ...editFormData, source: src }); setIsEditSourceDropdownOpen(false); }}
+                                  className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors ${ editFormData.source === src ? "bg-slate-100 text-[#18254D]" : "text-[#18254D] hover:bg-slate-50" }`}
+                                >
+                                  <div className="flex items-center gap-2.5">
+                                    {getSourceIcon(src)}
+                                    <span>{src}</span>
+                                  </div>
+                                </button>
+                              ))}
                             </div>
                           </>
                         )}
@@ -2884,7 +2812,7 @@ const EnquiryList = ({
                                 Select Source
                               </p>
                             </div>
-                            {["Meta Ad (Insta/FB)", "LinkedIn", "Referral", "Selyst", "eParivartan", "Web", "Other"].map((source) => (
+                            {sourceOptions.map((source) => (
                               <button
                                 key={`promote-source-${source}`}
                                 type="button"

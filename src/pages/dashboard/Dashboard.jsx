@@ -35,20 +35,20 @@ function StatCard({ title, value, trend, trendUp, badge, icon, description, dela
   return (
     <div
       onClick={onClick}
-      className={`bg-[#FFFFFF] p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300 relative animate-fade-in-up flex flex-col justify-between hover:z-[60] ${onClick ? "cursor-pointer" : ""}`}
+      className={`bg-[#FFFFFF] p-4 sm:p-5 rounded-xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300 relative animate-fade-in-up flex flex-col justify-between hover:z-[60] ${onClick ? "cursor-pointer" : ""}`}
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className="flex justify-between items-start mb-4">
+      <div className="flex justify-between items-center">
         <div className="flex items-center gap-3">
           <div className={`p-2.5 rounded-full ${colors.bg} ${colors.text}`}>
             {icon}
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h3 className="text-slate-500 text-xs font-semibold">{title}</h3>
+              <h3 className="text-black text-xs font-semibold">{title}</h3>
               {infoTooltip && (
                 <div className="relative group/tooltip flex items-center">
-                  <Info size={14} className="text-slate-400 cursor-help hover:text-slate-600 transition-colors" />
+                  <Info size={14} className="text-black cursor-help hover:text-black transition-colors" />
                   <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-max max-w-[200px] bg-slate-800 text-white text-[10px] p-2 rounded-lg opacity-0 invisible group-hover/tooltip:opacity-100 group-hover/tooltip:visible transition-all z-10 shadow-lg font-medium text-center pointer-events-none">
                     {infoTooltip}
                     <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-[1px] border-4 border-transparent border-t-slate-800"></div>
@@ -65,33 +65,11 @@ function StatCard({ title, value, trend, trendUp, badge, icon, description, dela
           </span>
         )}
       </div>
-
-      <div className="flex justify-between items-end mt-2">
-        <div className="flex items-center gap-1">
-          {trend ? (
-            <span className={`text-[11px] font-bold flex items-center gap-0.5 ${trendUp ? "text-[#16A34A]" : "text-slate-400"}`}>
-              {trend} {trendUp && <ArrowUpRight size={14} />}
-            </span>
-          ) : (
-            <span className="text-[11px] font-semibold text-slate-400">
-              No change
-            </span>
-          )}
-        </div>
-
-        <div className="w-16 h-8">
-          <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-            <LineChart data={data}>
-              <Line type="monotone" dataKey="value" stroke={strokeColor} strokeWidth={2} dot={false} isAnimationActive={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
     </div>
   );
 }
 
-function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], onSelectFollowUp, onNavigate, onMarkNotificationRead, onClearNotifications, loading = false }) {
+function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, aiModels = [], onSelectFollowUp, onNavigate, onMarkNotificationRead, onClearNotifications, loading = false }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showAppSwitcher, setShowAppSwitcher] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -190,13 +168,17 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
     }
     return currentYear;
   });
-  const [selectedMonth, setSelectedMonth] = useState("All");
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return months[new Date().getMonth()];
+  });
   const [isYearDropdownOpen, setIsYearDropdownOpen] = useState(false);
   const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
   const [showViewAllModal, setShowViewAllModal] = useState(false);
   const [viewAllTab, setViewAllTab] = useState("Overdue");
   const [activeTaskTab, setActiveTaskTab] = useState("Overdue");
   const [currentUser, setCurrentUser] = useState(null);
+  const [avatarError, setAvatarError] = useState(false);
   const dropdownRef = useRef(null);
   const yearDropdownRef = useRef(null);
   const monthDropdownRef = useRef(null);
@@ -288,7 +270,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
 
 
   // Calculate stats
-  const newEnquiries = enquiries.filter((e) => e.status === "new" || e.status === "read");
+  const newEnquiries = enquiries.filter((e) => (e.status || "").toLowerCase() === "new");
   const pendingTasks = followUps.filter((f) => f.status === "pending" && isToday(f.dueDate || f.followup_date));
   const missedTasks = followUps.filter((f) => isMissed(f.dueDate) && f.status === "pending");
   const completedTasks = followUps.filter((f) => f.status === "completed");
@@ -297,11 +279,58 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
   const newEnquiriesCount = newEnquiries.length;
 
   const leadCount = leads.filter((l) => l.status === "Lead").length;
+  const convertedLeadCount = leads.filter(
+    (l) =>
+      l.isConverted ||
+      (l.status || "").toLowerCase() === "converted" ||
+      (l.lead_status || "").toLowerCase() === "converted"
+  ).length;
   const clientCount = clients.filter((c) => c.status === "Active").length;
   const totalEnquiries = enquiries.length;
-  const conversionRate = totalEnquiries > 0
-    ? Math.round((clientCount / totalEnquiries) * 100)
-    : 0;
+  const convertedEnquiriesCount = enquiries.filter(
+    (e) => (e.status || "").toLowerCase() === "converted"
+  ).length;
+  const totalProjectsCount = projects.length;
+  const inProgressProjectsCount = projects.filter((p) => {
+    const s = (p.status || "").toLowerCase();
+    return s === "in progress" || s === "active";
+  }).length;
+  const conversionRate =
+    leads.length > 0
+      ? Math.round((convertedLeadCount / leads.length) * 100)
+      : totalEnquiries > 0
+      ? Math.round((convertedEnquiriesCount / totalEnquiries) * 100)
+      : 0;
+
+  const getProjectsLast6Months = () => {
+    const data = [];
+    const today = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date();
+      d.setMonth(today.getMonth() - i);
+      const targetDate = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+      const count = projects.filter((p) => {
+        const dt = p.onboardingDate || p.start_date || p.created_at;
+        return dt ? parseLocalDate(dt) <= targetDate : true;
+      }).length;
+      data.push({ value: count });
+    }
+    return data;
+  };
+
+  const getProjectsTrendAndBadge = () => {
+    const todayCount = projects.filter((p) =>
+      isToday(p.onboardingDate || p.start_date || p.created_at)
+    ).length;
+    const badge = inProgressProjectsCount > 0 ? `${inProgressProjectsCount} Active` : "Steady";
+    return {
+      badge,
+      trend: todayCount > 0 ? `+${todayCount} today` : undefined,
+      trendUp: todayCount > 0,
+    };
+  };
+
+  const projectsInfo = getProjectsTrendAndBadge();
 
   // Helper for monthly aggregation
   const getLast6MonthsData = (items, dateField) => {
@@ -438,25 +467,24 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
     if (conversionRate >= 60) badge = "High";
     else if (conversionRate >= 30) badge = "Medium";
 
-    // This week vs last week
-    const thisWeekEnquiries = enquiries.filter(e => getDiffDays(e.date) <= 7).length;
-    const thisWeekClients = clients.filter(c =>
-      c.status === "Active" && getDiffDays(c.joinedDate) <= 7
-    ).length;
+    // This week vs last week (Converted Leads / Total Leads)
+    const isConvertedLead = (l) =>
+      l.isConverted ||
+      (l.status || "").toLowerCase() === "converted" ||
+      (l.lead_status || "").toLowerCase() === "converted";
 
-    const lastWeekEnquiries = enquiries.filter(e =>
-      getDiffDays(e.date) > 7 && getDiffDays(e.date) <= 14
-    ).length;
-    const lastWeekClients = clients.filter(c =>
-      c.status === "Active" &&
-      getDiffDays(c.joinedDate) > 7 &&
-      getDiffDays(c.joinedDate) <= 14
-    ).length;
+    const thisWeekLeads = leads.filter(l => getDiffDays(l.joinedDate) <= 7);
+    const thisWeekConverted = thisWeekLeads.filter(isConvertedLead).length;
 
-    const thisWeekRate = thisWeekEnquiries > 0
-      ? Math.round((thisWeekClients / thisWeekEnquiries) * 100) : 0;
-    const lastWeekRate = lastWeekEnquiries > 0
-      ? Math.round((lastWeekClients / lastWeekEnquiries) * 100) : 0;
+    const lastWeekLeads = leads.filter(l =>
+      getDiffDays(l.joinedDate) > 7 && getDiffDays(l.joinedDate) <= 14
+    );
+    const lastWeekConverted = lastWeekLeads.filter(isConvertedLead).length;
+
+    const thisWeekRate = thisWeekLeads.length > 0
+      ? Math.round((thisWeekConverted / thisWeekLeads.length) * 100) : 0;
+    const lastWeekRate = lastWeekLeads.length > 0
+      ? Math.round((lastWeekConverted / lastWeekLeads.length) * 100) : 0;
 
     const diff = thisWeekRate - lastWeekRate;
     const trend = diff !== 0 ? `${diff > 0 ? "+" : ""}${diff}% this week` : undefined;
@@ -474,7 +502,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
   function getChartData() {
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const yearNum = parseInt(selectedYear);
-    const activeClients = clients.filter(c => c.status === "Active");
+    const convertedClients = leads.filter(l => l.status === "Converted");
 
     if (selectedMonth === "All") {
       const prevYearNum = yearNum - 1;
@@ -484,33 +512,29 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
           return d.getFullYear() === yearNum && d.getMonth() === index;
         }).length;
 
-        const monthlyClients = activeClients.filter(c => {
-          const d = new Date(c.joinedDate);
+        const monthlyClients = convertedClients.filter(l => {
+          const d = new Date(l.lastContact || l.joinedDate);
           return d.getFullYear() === yearNum && d.getMonth() === index;
         }).length;
 
         const monthlyLeads = leads.filter(l => {
           const d = new Date(l.joinedDate);
-          return l.status === "Lead" && d.getFullYear() === yearNum && d.getMonth() === index;
+          return d.getFullYear() === yearNum && d.getMonth() === index;
         }).length;
 
-        // Conversion rate: (Clients / Enquiries) * 100
-        const conversionRate = monthlyEnquiries > 0 ? Math.round((monthlyClients / monthlyEnquiries) * 100) : 0;
+        // Conversion rate: Enquiries to Clients (%)
+        const conversionRate = monthlyEnquiries > 0 ? Math.min(100, Math.round((monthlyClients / monthlyEnquiries) * 100)) : 0;
 
         // Previous year conversion rate from real data
         const prevMonthlyEnquiries = enquiries.filter(e => {
           const d = new Date(e.date);
           return d.getFullYear() === prevYearNum && d.getMonth() === index;
         }).length;
-        const prevMonthlyClients = activeClients.filter(c => {
-          const d = new Date(c.joinedDate);
+        const prevMonthlyClients = convertedClients.filter(l => {
+          const d = new Date(l.lastContact || l.joinedDate);
           return d.getFullYear() === prevYearNum && d.getMonth() === index;
         }).length;
-        const prevMonthlyLeads = leads.filter(l => {
-          const d = new Date(l.joinedDate);
-          return l.status === "Lead" && d.getFullYear() === prevYearNum && d.getMonth() === index;
-        }).length;
-        const previousYear = prevMonthlyEnquiries > 0 ? Math.round((prevMonthlyClients / prevMonthlyEnquiries) * 100) : 0;
+        const previousYear = prevMonthlyEnquiries > 0 ? Math.min(100, Math.round((prevMonthlyClients / prevMonthlyEnquiries) * 100)) : 0;
 
         return {
           name: month,
@@ -535,32 +559,28 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
         return d.getFullYear() === yearNum && d.getMonth() === monthIndex && d.getDate() >= startDay && d.getDate() <= endDay;
       }).length;
 
-      const weeklyClients = activeClients.filter(c => {
-        const d = new Date(c.joinedDate);
+      const weeklyClients = convertedClients.filter(l => {
+        const d = new Date(l.lastContact || l.joinedDate);
         return d.getFullYear() === yearNum && d.getMonth() === monthIndex && d.getDate() >= startDay && d.getDate() <= endDay;
       }).length;
 
       const weeklyLeads = leads.filter(l => {
         const d = new Date(l.joinedDate);
-        return l.status === "Lead" && d.getFullYear() === yearNum && d.getMonth() === monthIndex && d.getDate() >= startDay && d.getDate() <= endDay;
+        return d.getFullYear() === yearNum && d.getMonth() === monthIndex && d.getDate() >= startDay && d.getDate() <= endDay;
       }).length;
 
-      const conversionRate = weeklyEnquiries > 0 ? Math.round((weeklyClients / weeklyEnquiries) * 100) : 0;
+      const conversionRate = weeklyEnquiries > 0 ? Math.min(100, Math.round((weeklyClients / weeklyEnquiries) * 100)) : 0;
 
       // Previous year conversion rate from real data
       const prevWeeklyEnquiries = enquiries.filter(e => {
         const d = new Date(e.date);
         return d.getFullYear() === prevYearNum && d.getMonth() === monthIndex && d.getDate() >= startDay && d.getDate() <= endDay;
       }).length;
-      const prevWeeklyClients = activeClients.filter(c => {
-        const d = new Date(c.joinedDate);
+      const prevWeeklyClients = convertedClients.filter(l => {
+        const d = new Date(l.lastContact || l.joinedDate);
         return d.getFullYear() === prevYearNum && d.getMonth() === monthIndex && d.getDate() >= startDay && d.getDate() <= endDay;
       }).length;
-      const prevWeeklyLeads = leads.filter(l => {
-        const d = new Date(l.joinedDate);
-        return l.status === "Lead" && d.getFullYear() === prevYearNum && d.getMonth() === monthIndex && d.getDate() >= startDay && d.getDate() <= endDay;
-      }).length;
-      const previousYear = prevWeeklyEnquiries > 0 ? Math.round((prevWeeklyClients / prevWeeklyEnquiries) * 100) : 0;
+      const previousYear = prevWeeklyEnquiries > 0 ? Math.min(100, Math.round((prevWeeklyClients / prevWeeklyEnquiries) * 100)) : 0;
 
       return {
         name: `Week ${week}`,
@@ -594,7 +614,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
       <div className="w-full flex items-center justify-center h-64">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin"></div>
-          <p className="text-sm text-slate-500">Loading dashboard...</p>
+          <p className="text-sm text-black">Loading dashboard...</p>
         </div>
       </div>
     );
@@ -623,7 +643,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                   onClick={() => setShowAppSwitcher(!showAppSwitcher)}
                   className={`w-11 h-11 rounded-full border border-slate-200 bg-white flex items-center justify-center transition-all ${showAppSwitcher
                     ? "text-primary shadow-md"
-                    : "text-slate-500 hover:bg-slate-50 shadow-sm"
+                    : "text-black hover:bg-slate-50 shadow-sm"
                     }`}
                 >
                   <Globe size={18} strokeWidth={2.5} />
@@ -638,7 +658,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                     onClick={() => setShowAppSwitcher(false)}
                   />
                   <div className="fixed top-24 left-4 right-4 sm:left-auto md:right-24 w-auto sm:w-[350px] bg-white rounded-2xl shadow-[0_20px_50px_-12px_rgba(24,37,77,0.15)] border border-slate-100/85 overflow-hidden animate-pop z-[1001] p-5">
-                    <h3 className="text-[13px] font-bold text-slate-400 tracking-wider mb-4 px-1">Parivartan Hub</h3>
+                    <h3 className="text-[13px] font-bold text-black tracking-wider mb-4 px-1">Parivartan Hub</h3>
                     <div className="grid grid-cols-3 gap-2.5">
 
                       {/* HR Portal App */}
@@ -727,7 +747,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                 aria-label="Notifications"
               >
                 <div className="relative flex items-center justify-center">
-                  <Bell size={20} className="text-slate-500" strokeWidth={1.9} />
+                  <Bell size={20} className="text-black" strokeWidth={1.9} />
                   {(totalNotifications > 0 || unreadCount > 0) && !showNotifications && (
                     <span className="w-2.5 h-2.5 bg-[#EF4444] rounded-full ring-2 ring-white absolute -top-1 -right-1" />
                   )}
@@ -769,7 +789,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                         </button>
                         <button
                           onClick={() => setShowNotifications(false)}
-                          className="w-7 h-7 rounded-full bg-slate-50 text-slate-500 hover:bg-slate-100 flex items-center justify-center transition-colors"
+                          className="w-7 h-7 rounded-full bg-slate-50 text-black hover:bg-slate-100 flex items-center justify-center transition-colors"
                         >
                           <X size={14} strokeWidth={2.5} />
                         </button>
@@ -781,7 +801,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                       {allNotificationsList.length === 0 ? (
                         <div className="py-12 flex flex-col items-center justify-center text-center opacity-40">
                           <Inbox size={32} strokeWidth={1} className="mb-2 text-slate-300" />
-                          <p className="text-[11px] font-bold tracking-widest uppercase text-slate-400">
+                          <p className="text-[11px] font-bold tracking-widest uppercase text-black">
                             No notifications
                           </p>
                         </div>
@@ -809,11 +829,11 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                               <h4 className="text-[12px] font-bold text-[#18254D] leading-tight mb-0.5">
                                 {n.name}
                               </h4>
-                              <p className="text-[11px] text-slate-500 font-medium leading-normal mb-1 line-clamp-2">
+                              <p className="text-[11px] text-black font-medium leading-normal mb-1 line-clamp-2">
                                 {renderSubtitle(n.subtitle)}
                               </p>
-                              <div className="flex items-center gap-1 text-[9px] text-slate-400 font-semibold">
-                                <Clock size={10} className="text-slate-400 shrink-0" />
+                              <div className="flex items-center gap-1 text-[9px] text-black font-semibold">
+                                <Clock size={10} className="text-black shrink-0" />
                                 <span>{n.time}</span>
                               </div>
                             </div>
@@ -856,25 +876,24 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
             {/* Profile Section (Matches Careers Admin Style) */}
             <div className="order-2 flex items-center gap-3.5 min-w-max select-none">
               <div className="text-right flex flex-col justify-center">
-                <p className="text-[17px] sm:text-[18px] font-bold text-[#18254D] leading-tight mb-1 tracking-tight">
+                <p className="text-[15px] sm:text-[16px] font-bold text-[#18254D] leading-snug tracking-tight">
                   {currentUser?.full_name || 'Careers Admin'}
                 </p>
-                <p className="text-[16px] font-bold sm:text-[11px] text-slate-700  tracking-[0.15em] leading-none">
-                  {currentUser?.role === 'Super Admin'
-                    ? 'Super Admin'
-                    : (currentUser?.role ? (currentUser.role.toUpperCase().includes('ROLE') ? currentUser.role.toUpperCase() : `${currentUser.role.toUpperCase()} `) : 'SUPER ADMIN')}
+                <p className="text-[11px] font-semibold text-black tracking-wider uppercase leading-none mt-0.5">
+                  {currentUser?.role || 'Super Admin'}
                 </p>
               </div>
-              {currentUser?.image ? (
+              {currentUser?.image && !avatarError ? (
                 <img
                   src={getImageUrl(currentUser.image)}
                   alt="Profile"
+                  onError={() => setAvatarError(true)}
                   className="w-12 h-12 rounded-full object-cover shadow-sm ring-2 ring-white shrink-0"
                 />
               ) : (
                 <div className="w-12 h-12 rounded-full bg-[#56B82F] flex items-center justify-center shadow-md ring-2 ring-white shrink-0">
                   <span className="text-2xl font-bold text-white leading-none">
-                    {currentUser?.full_name?.charAt(0).toUpperCase() || "C"}
+                    {currentUser?.full_name?.trim()?.charAt(0).toUpperCase() || "A"}
                   </span>
                 </div>
               )}
@@ -922,40 +941,40 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
             onClick={() => onNavigate("clients")}
           />
           <StatCard
-            title="Conversion Rate"
-            value={`${conversionRate}%`}
-            badge={conversionInfo.badge}
-            trend={conversionInfo.trend}
-            trendUp={conversionInfo.trendUp}
-            icon={<TrendingUp size={20} />}
+            title="Total Projects"
+            value={totalProjectsCount.toString()}
+            badge={projectsInfo.badge}
+            trend={projectsInfo.trend}
+            trendUp={projectsInfo.trendUp}
+            icon={<Briefcase size={20} />}
             delay={300}
             colorClass="orange"
             strokeColor="#F97316"
-            data={getConversionRateLast6Months()}
-            infoTooltip="Calculated as (Total Clients / Total Enquiries) * 100"
+            data={getProjectsLast6Months()}
+            onClick={() => onNavigate("projects")}
           />
         </div>
 
 
         <div className="flex flex-col lg:flex-row gap-4 md:gap-5 animate-fade-in-up lg:flex-1 lg:min-h-0" style={{ animationDelay: '350ms' }}>
-          <div className="w-full lg:w-[35%] xl:w-[30%] bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col min-h-[420px] lg:min-h-0 lg:h-full overflow-hidden">
+          <div className="w-full lg:w-[35%] xl:w-[30%] bg-white rounded-xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 flex flex-col min-h-[420px] lg:min-h-0 lg:h-full overflow-hidden">
             {/* Header */}
-            <div className="bg-gradient-to-r from-[#0A578E] to-[#15B49F] px-5 py-3.5">
+            <div className="bg-white border-b border-slate-100 px-5 py-3.5">
               <div className="flex flex-row justify-between items-center">
                 <div className="flex gap-3 items-center">
-                  <div className="text-white">
+                  <div className="text-black">
                     <CheckCircle2 size={24} strokeWidth={2.5} />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-white tracking-tight">Tasks</h3>
-                    <p className="text-[12px] text-white/90 font-medium">{displayTasks.length} {activeTaskTab.toLowerCase()}</p>
+                    <h3 className="text-base font-bold text-black tracking-tight">Tasks</h3>
+                    <p className="text-[12px] text-black font-medium">{displayTasks.length} {activeTaskTab.toLowerCase()}</p>
                   </div>
                 </div>
                 <button
                   onClick={() => {
                     onNavigate("followups");
                   }}
-                  className="text-[12px] font-bold text-white hover:text-white/80 flex items-center gap-1 transition-colors"
+                  className="text-[12px] font-bold text-black hover:text-black/70 flex items-center gap-1 transition-colors"
                 >
                   View all <ChevronRight size={14} strokeWidth={3} />
                 </button>
@@ -966,14 +985,14 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
             <div className="flex items-center gap-3 px-5 py-3 border-b border-slate-100 bg-white">
               <button
                 onClick={() => setActiveTaskTab("Pending")}
-                className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition-all flex items-center gap-1.5 border ${activeTaskTab === "Pending" ? "bg-[#FFF9ED] text-[#B45309] border-[#FDE68A] shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}
+                className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition-all flex items-center gap-1.5 border ${activeTaskTab === "Pending" ? "bg-[#FFF9ED] text-[#B45309] border-[#FDE68A] shadow-sm" : "bg-white text-black border-slate-200 hover:bg-slate-50 hover:text-black"}`}
               >
                 <Clock size={12} />
                 Pending
               </button>
               <button
                 onClick={() => setActiveTaskTab("Overdue")}
-                className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition-all flex items-center gap-1.5 border ${activeTaskTab === "Overdue" ? "bg-red-50 text-red-600 border-red-200 shadow-sm" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50 hover:text-slate-700"}`}
+                className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition-all flex items-center gap-1.5 border ${activeTaskTab === "Overdue" ? "bg-red-50 text-red-600 border-red-200 shadow-sm" : "bg-white text-black border-slate-200 hover:bg-slate-50 hover:text-black"}`}
               >
                 <AlertCircle size={12} />
                 Overdue
@@ -984,7 +1003,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
               {displayTasks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center p-6">
                   <CheckCircle2 size={32} className="text-slate-200 mb-3" />
-                  <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase">
+                  <p className="text-[10px] font-bold text-black tracking-widest uppercase">
                     No Tasks Here
                   </p>
                 </div>
@@ -1025,7 +1044,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                           
                           <div className="flex items-center gap-1.5 text-[11px] font-medium">
                             {client && (
-                              <span className="text-slate-500 truncate max-w-[120px]">
+                              <span className="text-black truncate max-w-[120px]">
                                 {client.name}
                               </span>
                             )}
@@ -1048,7 +1067,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
               )}
             </div>
           </div>
-          <div className="w-full lg:w-[65%] xl:w-[70%] bg-[#FFFFFF] p-4 sm:p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col h-[480px] lg:h-full overflow-hidden">
+          <div className="w-full lg:w-[65%] xl:w-[70%] bg-[#FFFFFF] p-4 sm:p-6 rounded-xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 flex flex-col h-[480px] lg:h-full overflow-hidden">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
               <div>
                 <h3 className="text-base font-bold text-primary tracking-tight">
@@ -1064,13 +1083,13 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                       className="flex items-center justify-between gap-2 px-3 py-1.5 bg-white border border-slate-200/70 rounded-xl text-[12px] font-semibold text-[#18254D] hover:bg-slate-50 hover:border-slate-300 transition-all min-w-[90px] shadow-sm active:scale-[0.98] outline-none group"
                     >
                       <div className="flex items-center gap-2">
-                        <Calendar size={14} className="text-slate-500" />
+                        <Calendar size={14} className="text-black" />
                         <span>{selectedYear}</span>
                       </div>
                       <ChevronDown
                         size={14}
                         strokeWidth={2.5}
-                        className={`transition-transform duration-300 text-slate-500 ${isYearDropdownOpen ? "rotate-180" : ""}`}
+                        className={`transition-transform duration-300 text-black ${isYearDropdownOpen ? "rotate-180" : ""}`}
                       />
                     </button>
 
@@ -1109,7 +1128,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                       <ChevronDown
                         size={14}
                         strokeWidth={2.5}
-                        className={`transition-transform duration-300 text-slate-500 ${isMonthDropdownOpen ? "rotate-180" : ""}`}
+                        className={`transition-transform duration-300 text-black ${isMonthDropdownOpen ? "rotate-180" : ""}`}
                       />
                     </button>
 
@@ -1162,13 +1181,13 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                     dataKey="name"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#64748b", fontSize: 10, fontWeight: 600 }}
+                    tick={{ fill: "#000000", fontSize: 10, fontWeight: 600 }}
                   />
                   <YAxis
                     yAxisId="left"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: "#64748b", fontSize: 10, fontWeight: 600 }}
+                    tick={{ fill: "#000000", fontSize: 10, fontWeight: 600 }}
                     width={45}
                     allowDecimals={false}
                   />
@@ -1201,7 +1220,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                     fill="#3B82F6"
                     fillOpacity={0.1}
                     strokeWidth={2}
-                    name="Enquiries"
+                    name="Total Enquiries"
                     dot={false}
                     activeDot={{ r: 6, fill: "#3B82F6" }}
                   />
@@ -1213,7 +1232,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                     strokeWidth={2}
                     strokeDasharray="5 5"
                     dot={false}
-                    name="Pending Leads"
+                    name="Total Lead Converted"
                   />
                   <Line
                     yAxisId="left"
@@ -1223,7 +1242,7 @@ function Dashboard({ followUps, clients, leads = [], enquiries, aiModels = [], o
                     strokeWidth={2}
                     dot={{ r: 3.5, stroke: "#A855F7", strokeWidth: 2, fill: "#FFF" }}
                     activeDot={{ r: 5 }}
-                    name="Active Clients"
+                    name="Total Clients Converted"
                   />
                   <Line
                     yAxisId="right"
