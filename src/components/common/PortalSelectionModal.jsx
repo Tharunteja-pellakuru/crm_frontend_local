@@ -30,7 +30,6 @@ function PortalSelectionModal({ isOpen, onClose, onCancel }) {
     document.body.appendChild(form);
     form.submit();
     document.body.removeChild(form);
-    onClose();
   };
 
   const handleCareersRedirect = () => {
@@ -41,7 +40,6 @@ function PortalSelectionModal({ isOpen, onClose, onCancel }) {
       // Ignore clipboard error if blocked by browser
     }
     window.open("https://careers.eparivartan.com/#/admin", "_blank");
-    onClose();
   };
 
   const handleCopyCredential = (e, text, field) => {
@@ -58,7 +56,6 @@ function PortalSelectionModal({ isOpen, onClose, onCancel }) {
 
   const handleInvoiceRedirect = () => {
     openInvoicePortal();
-    onClose();
   };
 
   const handleCRMRedirect = () => {

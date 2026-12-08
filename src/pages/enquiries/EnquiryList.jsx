@@ -154,6 +154,8 @@ const EnquiryList = ({
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [monthFilter, setMonthFilter] = useState("All");
+  const [yearFilter, setYearFilter] = useState("All");
   const [sourceFilter, setSourceFilter] = useState("All");
   const [sourceOptions, setSourceOptions] = useState(DEFAULT_ACQUISITION_SOURCES);
 
@@ -295,6 +297,7 @@ const EnquiryList = ({
     name: "",
     email: "",
     phone: "",
+    countryCode: "+91",
     service_type: "",
     website: "",
     source: "",
@@ -350,6 +353,7 @@ const EnquiryList = ({
     name: "",
     email: "",
     phone: "",
+    countryCode: "+91",
     service_type: "",
     website: "",
     source: "",
@@ -526,6 +530,40 @@ const EnquiryList = ({
     }
   }, [aiAnalysisEnabled, activeTab, enquiries, selectedAiModel]);
 
+  const monthOptions = [
+    { value: "All", name: "All Months", label: "All Months" },
+    ...[
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ].map((name, idx) => {
+      const val = String(idx + 1).padStart(2, "0");
+      return { value: val, name, label: name };
+    }),
+  ];
+
+  const yearOptions = React.useMemo(() => {
+    const years = new Set([String(new Date().getFullYear())]);
+    (enquiries || []).forEach((item) => {
+      if (!item?.date) return;
+      const d = new Date(item.date);
+      if (!isNaN(d.getTime())) years.add(String(d.getFullYear()));
+    });
+    const sorted = Array.from(years)
+      .sort((a, b) => Number(b) - Number(a))
+      .map((y) => ({ value: y, name: y, label: y }));
+    return [{ value: "All", name: "All Years", label: "All Years" }, ...sorted];
+  }, [enquiries]);
+
   const filteredEnquiries = enquiries.filter((e) => {
     const isIrrelevant =
       e.status === "irrelevant" || (e.aiAnalysis && !e.aiAnalysis.isRelevant);
@@ -567,6 +605,19 @@ const EnquiryList = ({
 
     // Source Filter
     if (sourceFilter !== "All" && (e.source || "Other") !== sourceFilter) return false;
+
+    // Month & Year Filter
+    if (monthFilter !== "All" || yearFilter !== "All") {
+      if (!e.date) return false;
+      const enquiryDate = new Date(e.date);
+      if (isNaN(enquiryDate.getTime())) return false;
+      if (monthFilter !== "All" && String(enquiryDate.getMonth() + 1).padStart(2, "0") !== monthFilter) {
+        return false;
+      }
+      if (yearFilter !== "All" && String(enquiryDate.getFullYear()) !== yearFilter) {
+        return false;
+      }
+    }
 
     // Date Range Filter
     if (startDate || endDate) {
@@ -647,7 +698,9 @@ const EnquiryList = ({
       country: enquiry.countryName || enquiry.country || "India",
       countryCode: enquiry.countryCode || "+91",
       notes: enquiry.message || "",
-      source: enquiry.source || "Web",
+      source: enquiry.source || "",
+      service_type: enquiry.service_type || "",
+      lead_category: enquiry.lead_category || "",
     });
     setLeadModalOpen(true);
   };
@@ -756,11 +809,10 @@ const EnquiryList = ({
         errorMessage: "Enter a valid email address.",
       },
       phone: {
-        required: true,
-        minLength: 10,
+        required: false,
         label: "Phone Number",
         pattern: /^\d+$/,
-        errorMessage: "Phone Number must be at least 10 digits.",
+        errorMessage: "Phone Number must contain only digits.",
       },
       message: { required: true, label: "Note / Requirement Briefing" },
     });
@@ -771,7 +823,7 @@ const EnquiryList = ({
     try {
       await onAdd({ ...cleanedFormData });
       setShowSimulateForm(false);
-      setFormData({ name: "", email: "", phone: "", service_type: "", website: "", source: "", message: "" });
+      setFormData({ name: "", email: "", phone: "", countryCode: "+91", service_type: "", website: "", source: "", message: "" });
       setActiveTab("new");
     } catch (err) {
       console.error("Add Enquiry Failed:", err);
@@ -787,6 +839,7 @@ const EnquiryList = ({
       name: enquiry.name || "",
       email: enquiry.email || "",
       phone: enquiry.phone || "",
+      countryCode: enquiry.countryCode || enquiry.country_code || "+91",
       service_type: enquiry.service_type || "",
       website: enquiry.website || "",
       source: enquiry.source || "",
@@ -824,11 +877,10 @@ const EnquiryList = ({
         errorMessage: "Enter a valid email address.",
       },
       phone: {
-        required: true,
-        minLength: 10,
+        required: false,
         label: "Phone Number",
         pattern: /^\d+$/,
-        errorMessage: "Phone Number must be at least 10 digits.",
+        errorMessage: "Phone Number must contain only digits.",
       },
       message: { required: true, label: "Note / Requirement Briefing" },
     };
@@ -1066,19 +1118,19 @@ const EnquiryList = ({
                 <button
                   onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
                   className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-[10px] text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
-                    startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All"
+                    startDate || endDate || monthFilter !== "All" || yearFilter !== "All" || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All"
                       ? "bg-indigo-50 border-indigo-500 text-indigo-600"
                       : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
                   }`}
                 >
                   <Filter
                     size={14}
-                    className={startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All" ? "text-indigo-600" : "text-slate-400"}
+                    className={startDate || endDate || monthFilter !== "All" || yearFilter !== "All" || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All" ? "text-indigo-600" : "text-slate-400"}
                   />
                   <span>FILTERS</span>
-                  {(startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All") && (
+                  {(startDate || endDate || monthFilter !== "All" || yearFilter !== "All" || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All") && (
                     <span className="flex items-center justify-center w-5 h-5 bg-indigo-600 text-white text-[10px] font-black rounded-full ml-1 shadow-sm">
-                      {[!!startDate, !!endDate, aiAnalysisEnabled, sourceFilter !== "All", serviceTypeFilter !== "All"].filter(Boolean).length}
+                      {[!!startDate, !!endDate, monthFilter !== "All", yearFilter !== "All", aiAnalysisEnabled, sourceFilter !== "All", serviceTypeFilter !== "All"].filter(Boolean).length}
                     </span>
                   )}
                   <ChevronDown
@@ -1112,11 +1164,13 @@ const EnquiryList = ({
                             </h3>
                           </div>
                           <div className="flex items-center gap-2">
-                            {(startDate || endDate || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All") && (
+                            {(startDate || endDate || monthFilter !== "All" || yearFilter !== "All" || aiAnalysisEnabled || sourceFilter !== "All" || serviceTypeFilter !== "All") && (
                               <button
                                 onClick={() => {
                                   setStartDate("");
                                   setEndDate("");
+                                  setMonthFilter("All");
+                                  setYearFilter("All");
                                   setSourceFilter("All");
                                   setServiceTypeFilter("All");
                                   setAiAnalysisEnabled(false);
@@ -1357,6 +1411,33 @@ const EnquiryList = ({
                                 </>,
                                 document.body
                               )}
+                            </div>
+                          </div>
+
+                          {/* Month & Year Section */}
+                          <div className="space-y-1.5">
+                            <label className="text-[10px] font-black text-slate-400 tracking-wider uppercase ml-1 flex items-center gap-1.5">
+                              <Calendar size={12} /> Month & Year
+                            </label>
+                            <div className="grid grid-cols-2 gap-2">
+                              <SearchableDropdown
+                                placeholder="Month"
+                                options={monthOptions}
+                                value={monthFilter}
+                                onChange={(val) => {
+                                  setMonthFilter(val || "All");
+                                  setCurrentPage(1);
+                                }}
+                              />
+                              <SearchableDropdown
+                                placeholder="Year"
+                                options={yearOptions}
+                                value={yearFilter}
+                                onChange={(val) => {
+                                  setYearFilter(val || "All");
+                                  setCurrentPage(1);
+                                }}
+                              />
                             </div>
                           </div>
 
@@ -1915,28 +1996,43 @@ const EnquiryList = ({
                       }
                     />
                   </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
+                      placeholder="e.g. john@gmail.com"
+                      value={formData.email}
+                      onChange={(e) =>
+                        setFormData({ ...formData, email: e.target.value })
+                      }
+                    />
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
-                        Email
-                      </label>
-                      <input
-                        type="email"
-                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
-                        placeholder="e.g. john@gmail.com"
-                        value={formData.email}
-                        onChange={(e) =>
-                          setFormData({ ...formData, email: e.target.value })
+                      <SearchableDropdown
+                        label={
+                          <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
+                            Country Code
+                          </span>
                         }
+                        options={Array.from(new Set(countries.map((c) => c.name))).map((name) => {
+                          const c = countries.find((country) => country.name === name);
+                          return { name: `${c.name} (${c.code})`, value: c.code, code: c.code };
+                        })}
+                        value={formData.countryCode}
+                        onChange={(val) => setFormData({ ...formData, countryCode: val || "+91" })}
+                        placeholder="Search country..."
                       />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
-                        Phone <span className="text-rose-500">*</span>
+                        Phone
                       </label>
                       <input
                         type="tel"
-                        required
                         className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
                         placeholder="e.g. 9876543210 "
                         value={formData.phone}
@@ -2086,11 +2182,11 @@ const EnquiryList = ({
                     />
                   </div>
                 </div>
-                <div className="pt-2">
+                <div className="pt-2 flex justify-end">
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full h-12 bg-[#18254D] text-white rounded-xl text-xs font-bold tracking-wider shadow-lg active:scale-[0.97] transition-all hover:bg-[#1e2e5e] hover:shadow-xl flex items-center justify-center gap-2 group/btn disabled:opacity-70 disabled:cursor-not-allowed btn-animated"
+                    className="px-5 py-2.5 bg-[#18254D] text-white rounded-xl text-xs font-bold tracking-wider shadow-lg active:scale-[0.97] transition-all hover:bg-[#1e2e5e] hover:shadow-xl flex items-center justify-center gap-2 group/btn disabled:opacity-70 disabled:cursor-not-allowed btn-animated"
                   >
                     {isSubmitting ? (
                       <>
@@ -2159,28 +2255,43 @@ const EnquiryList = ({
                       }
                     />
                   </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
+                      placeholder="e.g. john@gmail.com"
+                      value={editFormData.email}
+                      onChange={(e) =>
+                        setEditFormData({ ...editFormData, email: e.target.value })
+                      }
+                    />
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
-                        Email
-                      </label>
-                      <input
-                        type="email"
-                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
-                        placeholder="e.g. john@gmail.com"
-                        value={editFormData.email}
-                        onChange={(e) =>
-                          setEditFormData({ ...editFormData, email: e.target.value })
+                      <SearchableDropdown
+                        label={
+                          <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
+                            Country Code
+                          </span>
                         }
+                        options={Array.from(new Set(countries.map((c) => c.name))).map((name) => {
+                          const c = countries.find((country) => country.name === name);
+                          return { name: `${c.name} (${c.code})`, value: c.code, code: c.code };
+                        })}
+                        value={editFormData.countryCode}
+                        onChange={(val) => setEditFormData({ ...editFormData, countryCode: val || "+91" })}
+                        placeholder="Search country..."
                       />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
-                        Phone <span className="text-rose-500">*</span>
+                        Phone
                       </label>
                       <input
                         type="tel"
-                        required
                         className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
                         placeholder="e.g. 9876543210"
                         value={editFormData.phone}
@@ -2347,11 +2458,11 @@ const EnquiryList = ({
                     </div>
                   )}
                 </div>
-                <div className="pt-2">
+                <div className="pt-2 flex justify-end">
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full h-12 bg-[#18254D] text-white rounded-xl text-xs font-bold tracking-wider shadow-lg active:scale-[0.97] transition-all hover:bg-[#1e2e5e] hover:shadow-xl flex items-center justify-center gap-2 group/btn disabled:opacity-70 disabled:cursor-not-allowed btn-animated"
+                    className="px-5 py-2.5 bg-[#18254D] text-white rounded-xl text-xs font-bold tracking-wider shadow-lg active:scale-[0.97] transition-all hover:bg-[#1e2e5e] hover:shadow-xl flex items-center justify-center gap-2 group/btn disabled:opacity-70 disabled:cursor-not-allowed btn-animated"
                   >
                     {isSubmitting ? (
                       <>
@@ -2790,7 +2901,7 @@ const EnquiryList = ({
                         }
                         className="w-full h-10 flex items-center justify-between px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-[#18254D]/30 transition-all text-[#18254D]"
                       >
-                        <span>
+                        <span className={promoteFormData.source ? "text-[#18254D]" : "text-slate-400 font-medium"}>
                           {promoteFormData.source || "Select Source"}
                         </span>
                         <ChevronDown
@@ -2835,6 +2946,54 @@ const EnquiryList = ({
                         </>
                       )}
                     </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <SearchableDropdown
+                      label={
+                        <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
+                          Service Type
+                        </span>
+                      }
+                      options={SERVICE_TYPES.map((st) => ({
+                        name: st,
+                        label: st,
+                        value: st,
+                      }))}
+                      value={promoteFormData.service_type || ""}
+                      onChange={(val) =>
+                        setPromoteFormData({
+                          ...promoteFormData,
+                          service_type: val || "",
+                        })
+                      }
+                      placeholder="Select Service Type..."
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <SearchableDropdown
+                      label={
+                        <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">
+                          Category
+                        </span>
+                      }
+                      options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({
+                        name: cat,
+                        label: cat,
+                        value: cat,
+                      }))}
+                      value={promoteFormData.lead_category || ""}
+                      onChange={(val) =>
+                        setPromoteFormData({
+                          ...promoteFormData,
+                          lead_category: val || "",
+                        })
+                      }
+                      placeholder="Select Category..."
+                    />
                   </div>
                 </div>
 

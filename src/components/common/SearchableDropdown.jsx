@@ -35,7 +35,7 @@ const SearchableDropdown = ({
           top: shouldOpenUp ? "auto" : `${rect.bottom + 8}px`,
           bottom: shouldOpenUp ? `${windowHeight - rect.top + 8}px` : "auto",
           left: `${rect.left}px`,
-          width: `${rect.width}px`,
+          width: `${Math.max(rect.width, 220)}px`,
           zIndex: 100001,
           transformOrigin: shouldOpenUp ? "bottom" : "top",
         });

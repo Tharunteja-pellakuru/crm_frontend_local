@@ -48,7 +48,9 @@ import {
   MessageCircle,
   Users,
   ArrowUpDown,
+  Layers,
 } from "lucide-react";
+import { SERVICE_TYPES } from "../enquiries/EnquiryList";
 import DatePicker from "../../components/ui/DatePicker";
 import ConvertToClientModal from "../../components/clients/ConvertToClientModal";
 import { countries } from "../../utils/countries";
@@ -83,6 +85,135 @@ const getSourceIcon = (source) => {
   return <Share2 size={10} />;
 };
 
+const InlineLeadCellDropdown = ({
+  value,
+  options,
+  onSelect,
+  headerTitle,
+  renderTrigger,
+  disabled = false,
+  minMenuWidth = 180,
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [portalStyle, setPortalStyle] = useState({});
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen || !triggerRef.current) return;
+
+    const updatePosition = () => {
+      if (!triggerRef.current) return;
+      const rect = triggerRef.current.getBoundingClientRect();
+      const windowHeight = window.innerHeight;
+      const windowWidth = window.innerWidth;
+      const maxDropdownHeight = 260;
+      const spaceBelow = windowHeight - rect.bottom;
+      const shouldOpenUp = spaceBelow < maxDropdownHeight && rect.top > spaceBelow;
+      const menuWidth = Math.max(rect.width, minMenuWidth);
+      const left = Math.min(rect.left, Math.max(12, windowWidth - menuWidth - 12));
+
+      setPortalStyle({
+        position: "fixed",
+        top: shouldOpenUp ? "auto" : `${rect.bottom + 6}px`,
+        bottom: shouldOpenUp ? `${windowHeight - rect.top + 6}px` : "auto",
+        left: `${left}px`,
+        width: `${menuWidth}px`,
+        zIndex: 100001,
+        transformOrigin: shouldOpenUp ? "bottom" : "top",
+      });
+    };
+
+    updatePosition();
+    const handleScrollResize = (e) => {
+      if (e.type === "scroll" && menuRef.current && menuRef.current.contains(e.target)) {
+        return;
+      }
+      updatePosition();
+    };
+
+    window.addEventListener("scroll", handleScrollResize, true);
+    window.addEventListener("resize", handleScrollResize);
+    return () => {
+      window.removeEventListener("scroll", handleScrollResize, true);
+      window.removeEventListener("resize", handleScrollResize);
+    };
+  }, [isOpen, minMenuWidth]);
+
+  if (disabled) {
+    return renderTrigger(false);
+  }
+
+  return (
+    <div
+      ref={triggerRef}
+      className="relative inline-block"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setIsOpen((prev) => !prev);
+        }}
+        className="text-left focus:outline-none cursor-pointer"
+      >
+        {renderTrigger(isOpen)}
+      </button>
+
+      {isOpen &&
+        createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-[100000]"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsOpen(false);
+              }}
+            />
+            <div
+              ref={menuRef}
+              style={portalStyle}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden animate-pop max-h-60 overflow-y-auto no-scrollbar"
+            >
+              {headerTitle && (
+                <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0 z-10">
+                  <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">{headerTitle}</p>
+                </div>
+              )}
+              {options.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsOpen(false);
+                    if (opt.value !== value) {
+                      onSelect(opt.value);
+                    }
+                  }}
+                  className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors flex items-center justify-between gap-2 ${
+                    value === opt.value
+                      ? "bg-indigo-50 text-indigo-700 font-bold"
+                      : "text-[#18254D] hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    {opt.icon}
+                    <span className="truncate">{opt.label}</span>
+                  </span>
+                  {value === opt.value && <CheckCircle2 size={14} className="text-indigo-600 shrink-0" />}
+                </button>
+              ))}
+            </div>
+          </>,
+          document.body
+        )}
+    </div>
+  );
+};
+
 const LeadList = ({
   leads,
   clients = [],
@@ -104,6 +235,10 @@ const LeadList = ({
   const { searchTerm, setSearchTerm } = useSearch(setCurrentPage);
   const [filterStatus, setFilterStatus] = useState("All");
   const [leadTypeFilter, setLeadTypeFilter] = useState("All");
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [monthFilter, setMonthFilter] = useState("All");
+  const [yearFilter, setYearFilter] = useState("All");
+  const [sourceFilter, setSourceFilter] = useState("All");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [isFilterPopupOpen, setIsFilterPopupOpen] = useState(false);
@@ -476,6 +611,8 @@ const LeadList = ({
     country: "India",
     countryCode: "+91",
     source: "",
+    service_type: "",
+    lead_category: "",
   });
 
   const buildEditLeadFormData = (lead) => {
@@ -495,6 +632,8 @@ const LeadList = ({
       notes: lead.notes || "",
       website: lead.website || "",
       source: lead.source || "",
+      service_type: lead.service_type || "",
+      lead_category: lead.lead_category || "",
     };
   };
 
@@ -647,6 +786,40 @@ const LeadList = ({
     }
   };
 
+  const monthOptions = [
+    { value: "All", name: "All Months", label: "All Months" },
+    ...[
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ].map((name, idx) => {
+      const val = String(idx + 1).padStart(2, "0");
+      return { value: val, name, label: name };
+    }),
+  ];
+
+  const yearOptions = React.useMemo(() => {
+    const years = new Set([String(new Date().getFullYear())]);
+    (leads || []).forEach((lead) => {
+      if (!lead?.joinedDate) return;
+      const d = new Date(lead.joinedDate);
+      if (!isNaN(d.getTime())) years.add(String(d.getFullYear()));
+    });
+    const sorted = Array.from(years)
+      .sort((a, b) => Number(b) - Number(a))
+      .map((y) => ({ value: y, name: y, label: y }));
+    return [{ value: "All", name: "All Years", label: "All Years" }, ...sorted];
+  }, [leads]);
+
   const filteredLeads = (leads || []).filter((lead) => {
     if (!lead || typeof lead !== "object") return false;
     const q = searchTerm.toLowerCase();
@@ -669,6 +842,22 @@ const LeadList = ({
 
     matchesLeadType = leadTypeFilter === "All" || lead.leadType === leadTypeFilter;
 
+    if (categoryFilter !== "All") {
+      if ((lead.lead_category || "") !== categoryFilter) return false;
+    }
+
+    if (monthFilter !== "All" || yearFilter !== "All") {
+      if (!lead.joinedDate) return false;
+      const d = new Date(lead.joinedDate);
+      if (isNaN(d.getTime())) return false;
+      if (monthFilter !== "All" && String(d.getMonth() + 1).padStart(2, "0") !== monthFilter) return false;
+      if (yearFilter !== "All" && String(d.getFullYear()) !== yearFilter) return false;
+    }
+
+    if (sourceFilter !== "All") {
+      if ((lead.source || "").toLowerCase() !== sourceFilter.toLowerCase()) return false;
+    }
+
     if (startDate || endDate) {
       const joinedDate = new Date(lead.joinedDate);
       if (startDate && joinedDate < new Date(startDate)) return false;
@@ -681,6 +870,24 @@ const LeadList = ({
 
     return matchesSearch && matchesStatus && matchesLeadType;
   }).sort((a, b) => {
+    const priority = { Hot: 1, Warm: 2, Cold: 3 };
+    if (sortBy === "month_desc" || sortBy === "month_asc") {
+      const da = new Date(a.joinedDate || 0);
+      const db = new Date(b.joinedDate || 0);
+      const ma = isNaN(da.getTime()) ? 0 : da.getFullYear() * 12 + da.getMonth();
+      const mb = isNaN(db.getTime()) ? 0 : db.getFullYear() * 12 + db.getMonth();
+      if (ma !== mb) return sortBy === "month_desc" ? mb - ma : ma - mb;
+      const aPriority = priority[a.leadType] || 4;
+      const bPriority = priority[b.leadType] || 4;
+      if (aPriority !== bPriority) return aPriority - bPriority;
+      return sortBy === "month_desc" ? db - da : da - db;
+    }
+    if (sortBy === "source_asc") {
+      const sa = (a.source || "zzzz").toLowerCase();
+      const sb = (b.source || "zzzz").toLowerCase();
+      if (sa !== sb) return sa.localeCompare(sb);
+      return (priority[a.leadType] || 4) - (priority[b.leadType] || 4);
+    }
     if (sortBy === "newest") {
       return new Date(b.joinedDate || 0) - new Date(a.joinedDate || 0);
     }
@@ -694,7 +901,6 @@ const LeadList = ({
       return (b.name || "").localeCompare(a.name || "");
     }
     // default: priority (Hot -> Warm -> Cold, then newest)
-    const priority = { Hot: 1, Warm: 2, Cold: 3 };
     const aPriority = priority[a.leadType] || 4;
     const bPriority = priority[b.leadType] || 4;
     if (aPriority !== bPriority) return aPriority - bPriority;
@@ -765,8 +971,6 @@ const LeadList = ({
     const isValid = validateForm(formData, {
       name: { required: true, minLength: 2, label: "Full Name", pattern: /^[a-zA-Z0-9\s]+$/, errorMessage: "Full Name must contain only letters and numbers." },
       email: { required: true, pattern: EMAIL_PATTERN, label: "Email", errorMessage: "Enter a valid email (e.g. john@gmail.com, john@yahoo.com)." },
-      phone: { required: true, minLength: 10, label: "Phone Number", pattern: /^\d+$/, errorMessage: "Phone Number must be at least 10 digits." },
-      countryCode: { required: true, label: "Country Code" },
       leadType: { required: true, label: "Lead Status" },
     });
     if (!isValid) return;
@@ -776,7 +980,7 @@ const LeadList = ({
         const submissionData = { ...formData, company: formData.company || "", industry: formData.industry || "Unknown" };
         await onAddLead(submissionData);
         setShowAddModal(false);
-        setFormData({ name: "", company: "", email: "", phone: "", status: "Lead", leadType: "Hot", industry: "", notes: "", projectName: "", projectStatus: "In Progress", projectCategory: 1, projectPriority: "High", projectDescription: "", country: "India", countryCode: "+91", source: "" });
+        setFormData({ name: "", company: "", email: "", phone: "", status: "Lead", leadType: "Hot", industry: "", notes: "", projectName: "", projectStatus: "In Progress", projectCategory: 1, projectPriority: "High", projectDescription: "", country: "India", countryCode: "+91", source: "", service_type: "", lead_category: "" });
         toast.success("Lead added successfully!");
       }
     } catch (error) {
@@ -807,9 +1011,10 @@ const LeadList = ({
   });
 
   const totalLeadsCount = viewLeads.length;
-  const hotLeadsCount = viewLeads.filter((l) => l.leadType === "Hot").length;
-  const warmLeadsCount = viewLeads.filter((l) => l.leadType === "Warm").length;
-  const coldLeadsCount = viewLeads.filter((l) => l.leadType === "Cold").length;
+  const techLeadsCount = viewLeads.filter((l) => l.lead_category === "Tech").length;
+  const socialLeadsCount = viewLeads.filter((l) => l.lead_category === "Social Media").length;
+  const renewalsLeadsCount = viewLeads.filter((l) => l.lead_category === "Renewals").length;
+  const amcLeadsCount = viewLeads.filter((l) => l.lead_category === "AMC").length;
 
   return (
     <div className="w-full relative">
@@ -832,11 +1037,14 @@ const LeadList = ({
         </div>
 
         {/* Stat Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           {/* FIX: added min-w-0 on inner text div of every stat card to prevent overflow at 320px */}
           <div
-            onClick={() => setLeadTypeFilter("All")}
-            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${leadTypeFilter === "All" ? "border-[#56B82F] ring-2 ring-[#56B82F]/20" : "border-slate-200"}`}
+            onClick={() => {
+              setCategoryFilter("All");
+              setCurrentPage(1);
+            }}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${categoryFilter === "All" ? "border-[#56B82F] ring-2 ring-[#56B82F]/20" : "border-slate-200"}`}
           >
             <div className="flex items-center gap-2 sm:gap-4">
               <div className="p-2 sm:p-3 rounded-full bg-blue-50 text-blue-500 shrink-0"><Briefcase className="w-5 h-5 sm:w-6 sm:h-6" /></div>
@@ -847,38 +1055,62 @@ const LeadList = ({
             </div>
           </div>
           <div
-            onClick={() => setLeadTypeFilter("Hot")}
-            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${leadTypeFilter === "Hot" ? "border-rose-400 ring-2 ring-rose-400/20" : "border-slate-200"}`}
+            onClick={() => {
+              setCategoryFilter("Tech");
+              setCurrentPage(1);
+            }}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${categoryFilter === "Tech" ? "border-indigo-400 ring-2 ring-indigo-400/20" : "border-slate-200"}`}
           >
             <div className="flex items-center gap-2 sm:gap-4">
-              <div className="p-2 sm:p-3 rounded-full bg-rose-50 text-rose-500 shrink-0"><Flame className="w-5 h-5 sm:w-6 sm:h-6" /></div>
+              <div className="p-2 sm:p-3 rounded-full bg-indigo-50 text-indigo-500 shrink-0"><Layers className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">Hot Leads</h3>
-                <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1 truncate">{hotLeadsCount}</p>
+                <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">Tech</h3>
+                <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1 truncate">{techLeadsCount}</p>
               </div>
             </div>
           </div>
           <div
-            onClick={() => setLeadTypeFilter("Warm")}
-            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${leadTypeFilter === "Warm" ? "border-amber-400 ring-2 ring-amber-400/20" : "border-slate-200"}`}
+            onClick={() => {
+              setCategoryFilter("Social Media");
+              setCurrentPage(1);
+            }}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${categoryFilter === "Social Media" ? "border-purple-400 ring-2 ring-purple-400/20" : "border-slate-200"}`}
           >
             <div className="flex items-center gap-2 sm:gap-4">
-              <div className="p-2 sm:p-3 rounded-full bg-amber-50 text-amber-500 shrink-0"><Sun className="w-5 h-5 sm:w-6 sm:h-6" /></div>
+              <div className="p-2 sm:p-3 rounded-full bg-purple-50 text-purple-500 shrink-0"><Share2 className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">Warm Leads</h3>
-                <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1 truncate">{warmLeadsCount}</p>
+                <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">Social</h3>
+                <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1 truncate">{socialLeadsCount}</p>
               </div>
             </div>
           </div>
           <div
-            onClick={() => setLeadTypeFilter("Cold")}
-            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${leadTypeFilter === "Cold" ? "border-sky-400 ring-2 ring-sky-400/20" : "border-slate-200"}`}
+            onClick={() => {
+              setCategoryFilter("Renewals");
+              setCurrentPage(1);
+            }}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${categoryFilter === "Renewals" ? "border-amber-400 ring-2 ring-amber-400/20" : "border-slate-200"}`}
           >
             <div className="flex items-center gap-2 sm:gap-4">
-              <div className="p-2 sm:p-3 rounded-full bg-sky-50 text-sky-500 shrink-0"><Snowflake className="w-5 h-5 sm:w-6 sm:h-6" /></div>
+              <div className="p-2 sm:p-3 rounded-full bg-amber-50 text-amber-500 shrink-0"><RotateCcw className="w-5 h-5 sm:w-6 sm:h-6" /></div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">Cold Leads</h3>
-                <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1 truncate">{coldLeadsCount}</p>
+                <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">Renewals</h3>
+                <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1 truncate">{renewalsLeadsCount}</p>
+              </div>
+            </div>
+          </div>
+          <div
+            onClick={() => {
+              setCategoryFilter("AMC");
+              setCurrentPage(1);
+            }}
+            className={`bg-white p-3 sm:p-5 rounded-[10px] shadow-[0_6px_28px_rgba(24,37,77,0.08)] border cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all duration-300 ${categoryFilter === "AMC" ? "border-emerald-400 ring-2 ring-emerald-400/20" : "border-slate-200"}`}
+          >
+            <div className="flex items-center gap-2 sm:gap-4">
+              <div className="p-2 sm:p-3 rounded-full bg-emerald-50 text-emerald-500 shrink-0"><CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6" /></div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-slate-500 text-[10px] sm:text-xs font-semibold truncate">AMC</h3>
+                <p className="text-lg sm:text-2xl font-bold text-[#18254D] leading-none mt-1 truncate">{amcLeadsCount}</p>
               </div>
             </div>
           </div>
@@ -929,6 +1161,9 @@ const LeadList = ({
                       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
                         {[
                           { value: "priority", label: "Priority (Hot → Cold)" },
+                          { value: "month_desc", label: "Month (Newest → Oldest)" },
+                          { value: "month_asc", label: "Month (Oldest → Newest)" },
+                          { value: "source_asc", label: "Source (A–Z)" },
                           { value: "newest", label: "Newest First" },
                           { value: "oldest", label: "Oldest First" },
                           { value: "name_asc", label: "Name (A–Z)" },
@@ -960,16 +1195,16 @@ const LeadList = ({
               <button
                 onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
                 className={`w-full md:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-[10px] text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
-                  leadTypeFilter !== "All" || startDate || endDate
+                  leadTypeFilter !== "All" || monthFilter !== "All" || yearFilter !== "All" || sourceFilter !== "All" || startDate || endDate
                     ? "bg-secondary/5 border-secondary text-secondary"
                     : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
                 }`}
               >
-                <Filter size={14} className={leadTypeFilter !== "All" || startDate || endDate ? "text-secondary" : "text-slate-400"} />
+                <Filter size={14} className={leadTypeFilter !== "All" || monthFilter !== "All" || yearFilter !== "All" || sourceFilter !== "All" || startDate || endDate ? "text-secondary" : "text-slate-400"} />
                 <span>FILTERS</span>
-                {(leadTypeFilter !== "All" || startDate || endDate) && (
+                {(leadTypeFilter !== "All" || monthFilter !== "All" || yearFilter !== "All" || sourceFilter !== "All" || startDate || endDate) && (
                   <span className="flex items-center justify-center w-5 h-5 bg-secondary text-white text-[10px] font-black rounded-full ml-1 shadow-sm">
-                    {[leadTypeFilter !== "All", !!startDate, !!endDate].filter(Boolean).length}
+                    {[leadTypeFilter !== "All", monthFilter !== "All", yearFilter !== "All", sourceFilter !== "All", !!startDate, !!endDate].filter(Boolean).length}
                   </span>
                 )}
                 <ChevronDown size={14} className={`transition-transform duration-300 ${isFilterPopupOpen ? "rotate-180" : ""}`} />
@@ -985,8 +1220,8 @@ const LeadList = ({
                           <Filter size={14} className="text-secondary" />
                           <h3 className="text-[11px] font-black text-[#18254D] tracking-[0.2em] uppercase">Filter Leads</h3>
                         </div>
-                        {(leadTypeFilter !== "All" || startDate || endDate) && (
-                          <button onClick={() => { setLeadTypeFilter("All"); setStartDate(""); setEndDate(""); setIsFilterPopupOpen(false); }} className="text-[10px] font-black text-rose-500 hover:text-rose-600 tracking-widest uppercase transition-colors">
+                        {(leadTypeFilter !== "All" || monthFilter !== "All" || yearFilter !== "All" || sourceFilter !== "All" || startDate || endDate) && (
+                          <button onClick={() => { setLeadTypeFilter("All"); setMonthFilter("All"); setYearFilter("All"); setSourceFilter("All"); setStartDate(""); setEndDate(""); setIsFilterPopupOpen(false); }} className="text-[10px] font-black text-rose-500 hover:text-rose-600 tracking-widest uppercase transition-colors">
                             Clear All
                           </button>
                         )}
@@ -1008,6 +1243,48 @@ const LeadList = ({
                             />
                           </div>
                         )}
+                        <div className="space-y-1.5">
+                          <label className="text-[10px] font-black text-slate-400 tracking-[0.2em] uppercase ml-1">Month & Year</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <SearchableDropdown
+                              placeholder="Month"
+                              options={monthOptions}
+                              value={monthFilter}
+                              onChange={(val) => {
+                                setMonthFilter(val || "All");
+                                setCurrentPage(1);
+                              }}
+                            />
+                            <SearchableDropdown
+                              placeholder="Year"
+                              options={yearOptions}
+                              value={yearFilter}
+                              onChange={(val) => {
+                                setYearFilter(val || "All");
+                                setCurrentPage(1);
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="text-[10px] font-black text-slate-400 tracking-[0.2em] uppercase ml-1">Source</label>
+                          <SearchableDropdown
+                            placeholder="Select Source..."
+                            options={[
+                              { label: "ALL SOURCES", name: "ALL SOURCES", value: "All" },
+                              ...sourceOptions.map((src) => ({
+                                label: <div className="flex items-center gap-2">{getSourceIcon(src)} <span>{src}</span></div>,
+                                name: src,
+                                value: src,
+                              })),
+                            ]}
+                            value={sourceFilter}
+                            onChange={(val) => {
+                              setSourceFilter(val || "All");
+                              setCurrentPage(1);
+                            }}
+                          />
+                        </div>
                         <div className="space-y-1.5">
                           <label className="text-[10px] font-black text-slate-400 tracking-[0.2em] uppercase ml-1">Date Range</label>
                           <div className="grid grid-cols-2 gap-2">
@@ -1055,10 +1332,10 @@ const LeadList = ({
               <thead>
                 <tr className="bg-slate-50/50">
                   <th className="px-6 py-5 text-left text-[11px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Lead Name</th>
-                  <th className="px-6 py-5 text-left text-[11px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Contact Details</th>
-                  <th className="px-6 py-5 text-left text-[11px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Lead Status</th>
                   <th className="px-6 py-5 text-left text-[11px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Source</th>
-                  <th className="px-6 py-5 text-left text-[11px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Created By</th>
+                  <th className="px-6 py-5 text-left text-[11px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Service Type</th>
+                  <th className="px-6 py-5 text-left text-[11px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Status</th>
+                  <th className="px-6 py-5 text-left text-[11px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Category</th>
                   <th className="px-6 py-5 text-right text-[11px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Actions</th>
                 </tr>
               </thead>
@@ -1075,23 +1352,127 @@ const LeadList = ({
                         <div className="flex flex-col min-w-0">
                           <div className="font-bold text-[13px] text-[#18254D] tracking-tight leading-none mb-1 group-hover:text-secondary transition-colors">{lead.name}</div>
                           <div className="text-[12px] text-slate-400">{lead.email || "No email provided"}</div>
+                          <div className="mt-1">{renderContactDetails(lead)}</div>
                         </div>
                       </td>
-                      <td className="px-6 py-5">{renderContactDetails(lead)}</td>
-                      <td className="px-6 py-5">
-                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 shadow-sm transition-all w-fit ${status.className}`}>
-                          {status.icon}{status.label}
-                        </span>
+                      <td className="px-6 py-5" onClick={(e) => e.stopPropagation()}>
+                        <InlineLeadCellDropdown
+                          value={lead.source || ""}
+                          disabled={!onEditLead || lead.status === "Dismissed"}
+                          headerTitle="Select Source"
+                          minMenuWidth={200}
+                          options={sourceOptions.map((src) => ({
+                            value: src,
+                            label: src,
+                            icon: getSourceIcon(src),
+                          }))}
+                          onSelect={(newSource) => onEditLead(lead.lead_id, { source: newSource })}
+                          renderTrigger={(isOpen) =>
+                            lead.source ? (
+                              <span className="text-[10px] font-bold text-[#18254D] bg-slate-100 hover:bg-slate-200/70 px-2 py-1 rounded-md uppercase flex items-center gap-1.5 w-fit border border-slate-200 shadow-sm transition-colors">
+                                {getSourceIcon(lead.source)}
+                                <span>{lead.source}</span>
+                                {onEditLead && lead.status !== "Dismissed" && (
+                                  <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-slate-400 hover:text-[#18254D] bg-slate-50 hover:bg-slate-100 px-2 py-1 rounded-md border border-dashed border-slate-200 flex items-center gap-1 w-fit transition-colors">
+                                <span>-</span>
+                                {onEditLead && lead.status !== "Dismissed" && (
+                                  <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                                )}
+                              </span>
+                            )
+                          }
+                        />
                       </td>
-                      <td className="px-6 py-5">
-                        {lead.source ? (
-                          <span className="text-[10px] font-bold text-[#18254D] bg-slate-100 px-2 py-1 rounded-md uppercase flex items-center gap-1 w-fit border border-slate-200 shadow-sm">{getSourceIcon(lead.source)} {lead.source}</span>
-                        ) : (
-                          <span className="text-[12px] font-semibold text-slate-400">-</span>
-                        )}
+                      <td className="px-6 py-5" onClick={(e) => e.stopPropagation()}>
+                        <InlineLeadCellDropdown
+                          value={lead.service_type || ""}
+                          disabled={!onEditLead || lead.status === "Dismissed"}
+                          headerTitle="Select Service Type"
+                          minMenuWidth={220}
+                          options={SERVICE_TYPES.map((st) => ({
+                            value: st,
+                            label: st,
+                            icon: <Layers size={12} className="text-indigo-500 shrink-0" />,
+                          }))}
+                          onSelect={(newServiceType) => onEditLead(lead.lead_id, { service_type: newServiceType })}
+                          renderTrigger={(isOpen) =>
+                            lead.service_type ? (
+                              <span className="text-[11px] font-bold text-[#18254D] bg-indigo-50/70 hover:bg-indigo-100/70 px-2.5 py-1 rounded-md flex items-center gap-1.5 w-fit border border-indigo-100 shadow-sm transition-colors">
+                                <Layers size={11} className="text-indigo-500 shrink-0" />
+                                <span className="truncate max-w-[160px]">{lead.service_type}</span>
+                                {onEditLead && lead.status !== "Dismissed" && (
+                                  <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-slate-400 hover:text-[#18254D] bg-slate-50 hover:bg-slate-100 px-2 py-1 rounded-md border border-dashed border-slate-200 flex items-center gap-1 w-fit transition-colors">
+                                <span>-</span>
+                                {onEditLead && lead.status !== "Dismissed" && (
+                                  <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                                )}
+                              </span>
+                            )
+                          }
+                        />
                       </td>
-                      <td className="px-6 py-5">
-                        <div className="text-[12px] font-semibold text-slate-600">{lead.createdByName || "System"}</div>
+                      <td className="px-6 py-5" onClick={(e) => e.stopPropagation()}>
+                        <InlineLeadCellDropdown
+                          value={lead.leadType || status.label}
+                          disabled={!onEditLead || lead.status === "Dismissed"}
+                          headerTitle="Select Lead Status"
+                          minMenuWidth={170}
+                          options={[
+                            { value: "Hot", label: "Hot", icon: <Flame size={12} className="text-[#F43F5E]" /> },
+                            { value: "Warm", label: "Warm", icon: <Sun size={12} className="text-[#F97316]" /> },
+                            { value: "Cold", label: "Cold", icon: <Snowflake size={12} className="text-[#3B82F6]" /> },
+                          ]}
+                          onSelect={(newStatus) => onEditLead(lead.lead_id, { leadType: newStatus })}
+                          renderTrigger={(isOpen) => (
+                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 shadow-sm transition-all w-fit hover:brightness-95 ${status.className}`}>
+                              {status.icon}
+                              <span>{status.label}</span>
+                              {onEditLead && lead.status !== "Dismissed" && (
+                                <ChevronDown size={11} className={`opacity-70 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                              )}
+                            </span>
+                          )}
+                        />
+                      </td>
+                      <td className="px-6 py-5" onClick={(e) => e.stopPropagation()}>
+                        <InlineLeadCellDropdown
+                          value={lead.lead_category || ""}
+                          disabled={!onEditLead || lead.status === "Dismissed"}
+                          headerTitle="Select Category"
+                          minMenuWidth={180}
+                          options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({
+                            value: cat,
+                            label: cat,
+                            icon: <Tag size={12} className="text-emerald-600 shrink-0" />,
+                          }))}
+                          onSelect={(newCategory) => onEditLead(lead.lead_id, { lead_category: newCategory })}
+                          renderTrigger={(isOpen) =>
+                            lead.lead_category ? (
+                              <span className="text-[11px] font-bold text-[#18254D] bg-emerald-50/70 hover:bg-emerald-100/70 px-2.5 py-1 rounded-md flex items-center gap-1.5 w-fit border border-emerald-200/80 shadow-sm transition-colors">
+                                <Tag size={11} className="text-emerald-600 shrink-0" />
+                                <span>{lead.lead_category}</span>
+                                {onEditLead && lead.status !== "Dismissed" && (
+                                  <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                                )}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-slate-400 hover:text-[#18254D] bg-slate-50 hover:bg-slate-100 px-2 py-1 rounded-md border border-dashed border-slate-200 flex items-center gap-1 w-fit transition-colors">
+                                <span>-</span>
+                                {onEditLead && lead.status !== "Dismissed" && (
+                                  <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                                )}
+                              </span>
+                            )
+                          }
+                        />
                       </td>
                       <td className="px-6 py-5 text-right">
                         {/* FIX: added aria-label on every icon button for touch/screen-reader accessibility */}
@@ -1223,21 +1604,129 @@ const LeadList = ({
                       <div className="font-bold text-sm text-primary truncate">{lead.name}</div>
                     </div>
                   </div>
-                  <span className={`px-3 py-1 rounded-lg text-[14px] font-bold border flex items-center gap-1.5 shadow-sm shrink-0 ml-2 ${status.className}`}>
-                    {status.icon}{status.label}
-                  </span>
+                  <div onClick={(e) => e.stopPropagation()} className="shrink-0 ml-2">
+                    <InlineLeadCellDropdown
+                      value={lead.leadType || status.label}
+                      disabled={!onEditLead || lead.status === "Dismissed"}
+                      headerTitle="Select Lead Status"
+                      minMenuWidth={170}
+                      options={[
+                        { value: "Hot", label: "Hot", icon: <Flame size={12} className="text-[#F43F5E]" /> },
+                        { value: "Warm", label: "Warm", icon: <Sun size={12} className="text-[#F97316]" /> },
+                        { value: "Cold", label: "Cold", icon: <Snowflake size={12} className="text-[#3B82F6]" /> },
+                      ]}
+                      onSelect={(newStatus) => onEditLead(lead.lead_id, { leadType: newStatus })}
+                      renderTrigger={(isOpen) => (
+                        <span className={`px-3 py-1 rounded-lg text-[14px] font-bold border flex items-center gap-1.5 shadow-sm ${status.className}`}>
+                          {status.icon}
+                          <span>{status.label}</span>
+                          {onEditLead && lead.status !== "Dismissed" && (
+                            <ChevronDown size={13} className={`opacity-70 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                          )}
+                        </span>
+                      )}
+                    />
+                  </div>
                 </div>
                 <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[12px] font-medium text-slate-500 flex flex-col gap-1.5">
-                  <div>Created By: <span className="font-semibold text-slate-700">{lead.createdByName || "System"}</span></div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <span>Category:</span>
+                    <InlineLeadCellDropdown
+                      value={lead.lead_category || ""}
+                      disabled={!onEditLead || lead.status === "Dismissed"}
+                      headerTitle="Select Category"
+                      minMenuWidth={180}
+                      options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({
+                        value: cat,
+                        label: cat,
+                        icon: <Tag size={12} className="text-emerald-600 shrink-0" />,
+                      }))}
+                      onSelect={(newCategory) => onEditLead(lead.lead_id, { lead_category: newCategory })}
+                      renderTrigger={(isOpen) =>
+                        lead.lead_category ? (
+                          <span className="text-[10px] font-bold text-[#18254D] bg-white px-2 py-0.5 rounded-md flex items-center gap-1 w-fit border border-slate-200 shadow-sm">
+                            <Tag size={10} className="text-emerald-600 shrink-0" />
+                            <span>{lead.lead_category}</span>
+                            {onEditLead && lead.status !== "Dismissed" && (
+                              <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-dashed border-slate-200 flex items-center gap-1 w-fit">
+                            <span>-</span>
+                            {onEditLead && lead.status !== "Dismissed" && (
+                              <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                            )}
+                          </span>
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <span>Service Type:</span>
+                    <InlineLeadCellDropdown
+                      value={lead.service_type || ""}
+                      disabled={!onEditLead || lead.status === "Dismissed"}
+                      headerTitle="Select Service Type"
+                      minMenuWidth={220}
+                      options={SERVICE_TYPES.map((st) => ({
+                        value: st,
+                        label: st,
+                        icon: <Layers size={12} className="text-indigo-500 shrink-0" />,
+                      }))}
+                      onSelect={(newServiceType) => onEditLead(lead.lead_id, { service_type: newServiceType })}
+                      renderTrigger={(isOpen) =>
+                        lead.service_type ? (
+                          <span className="text-[10px] font-bold text-[#18254D] bg-white px-2 py-0.5 rounded-md flex items-center gap-1 w-fit border border-slate-200 shadow-sm">
+                            <Layers size={10} className="text-indigo-500 shrink-0" />
+                            <span>{lead.service_type}</span>
+                            {onEditLead && lead.status !== "Dismissed" && (
+                              <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-dashed border-slate-200 flex items-center gap-1 w-fit">
+                            <span>-</span>
+                            {onEditLead && lead.status !== "Dismissed" && (
+                              <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                            )}
+                          </span>
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                     <span>Source:</span>
-                    {lead.source ? (
-                      <span className="text-[10px] font-bold text-[#18254D] bg-white px-2 py-0.5 rounded-md uppercase flex items-center gap-1 w-fit border border-slate-200 shadow-sm">
-                        {getSourceIcon(lead.source)} {lead.source}
-                      </span>
-                    ) : (
-                      <span className="font-semibold text-slate-700">-</span>
-                    )}
+                    <InlineLeadCellDropdown
+                      value={lead.source || ""}
+                      disabled={!onEditLead || lead.status === "Dismissed"}
+                      headerTitle="Select Source"
+                      minMenuWidth={200}
+                      options={sourceOptions.map((src) => ({
+                        value: src,
+                        label: src,
+                        icon: getSourceIcon(src),
+                      }))}
+                      onSelect={(newSource) => onEditLead(lead.lead_id, { source: newSource })}
+                      renderTrigger={(isOpen) =>
+                        lead.source ? (
+                          <span className="text-[10px] font-bold text-[#18254D] bg-white px-2 py-0.5 rounded-md uppercase flex items-center gap-1 w-fit border border-slate-200 shadow-sm">
+                            {getSourceIcon(lead.source)}
+                            <span>{lead.source}</span>
+                            {onEditLead && lead.status !== "Dismissed" && (
+                              <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-semibold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-dashed border-slate-200 flex items-center gap-1 w-fit">
+                            <span>-</span>
+                            {onEditLead && lead.status !== "Dismissed" && (
+                              <ChevronDown size={11} className={`text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                            )}
+                          </span>
+                        )
+                      }
+                    />
                   </div>
                 </div>
                 <div className="space-y-3 mb-4">
@@ -1452,9 +1941,9 @@ const LeadList = ({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Phone <span className="text-rose-500">*</span></label>
+                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Phone</label>
                     <input
-                      required type="tel" placeholder="e.g. 9876543210"
+                      type="tel" placeholder="e.g. 9876543210"
                       className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "") })}
@@ -1463,7 +1952,7 @@ const LeadList = ({
                 </div>
                 <div className="space-y-1.5">
                   <SearchableDropdown
-                    label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Country Code <span className="text-rose-500">*</span></span>}
+                    label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Country Code</span>}
                     options={countries.map((c) => ({ name: `${c.name} (${c.code})`, value: c.code, code: c.code }))}
                     value={formData.countryCode}
                     onChange={(val) => {
@@ -1471,6 +1960,24 @@ const LeadList = ({
                       setFormData({ ...formData, country: selectedCountry ? selectedCountry.name : "", countryCode: selectedCountry ? selectedCountry.code : val });
                     }}
                     placeholder="Select Country Code"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <SearchableDropdown
+                    label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Service Type (Optional)</span>}
+                    options={SERVICE_TYPES.map((st) => ({ name: st, label: st, value: st }))}
+                    value={formData.service_type}
+                    onChange={(val) => setFormData({ ...formData, service_type: val || "" })}
+                    placeholder="Select Service Type..."
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <SearchableDropdown
+                    label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Category (Optional)</span>}
+                    options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({ name: cat, label: cat, value: cat }))}
+                    value={formData.lead_category}
+                    onChange={(val) => setFormData({ ...formData, lead_category: val || "" })}
+                    placeholder="Select Category..."
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1619,12 +2126,11 @@ const LeadList = ({
                 const isValid = validateForm(editFormData, {
                   name: { required: true, minLength: 2, label: "Full Name" },
                   email: { required: true, pattern: /^\S+@\S+\.\S+$/, label: "Email" },
-                  phone: { required: true, minLength: 10, label: "Phone Number" },
                 });
                 if (!isValid) return;
                 if (onEditLead && editingLead) {
                   try {
-                    await onEditLead(editingLead.lead_id, { name: editFormData.name, email: editFormData.email, phone: editFormData.phone, countryCode: editFormData.countryCode, country: editFormData.country, leadType: editFormData.leadType, notes: editFormData.notes, website: editFormData.website, source: editFormData.source });
+                    await onEditLead(editingLead.lead_id, { name: editFormData.name, email: editFormData.email, phone: editFormData.phone, countryCode: editFormData.countryCode, country: editFormData.country, leadType: editFormData.leadType, notes: editFormData.notes, website: editFormData.website, source: editFormData.source, service_type: editFormData.service_type, lead_category: editFormData.lead_category });
                     setShowEditModal(false);
                     setEditingLead(null);
                   } catch (error) {
@@ -1646,7 +2152,7 @@ const LeadList = ({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Country Code <span className="text-rose-500">*</span></label>
+                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Country Code</label>
                     <SearchableDropdown
                       options={countries.map((c) => ({ name: `${c.name} (${c.code})`, value: c.code, code: c.code }))}
                       value={editFormData.countryCode}
@@ -1662,9 +2168,27 @@ const LeadList = ({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Phone Number <span className="text-rose-500">*</span></label>
-                    <input required type="tel" placeholder="e.g. 9876543210" className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200" value={editFormData.phone} onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value.replace(/\D/g, "") })} />
+                    <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Phone Number</label>
+                    <input type="tel" placeholder="e.g. 9876543210" className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200" value={editFormData.phone} onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value.replace(/\D/g, "") })} />
                   </div>
+                </div>
+                <div className="space-y-1.5">
+                  <SearchableDropdown
+                    label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Service Type (Optional)</span>}
+                    options={SERVICE_TYPES.map((st) => ({ name: st, label: st, value: st }))}
+                    value={editFormData.service_type || ""}
+                    onChange={(val) => setEditFormData({ ...editFormData, service_type: val || "" })}
+                    placeholder="Select Service Type..."
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <SearchableDropdown
+                    label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Category (Optional)</span>}
+                    options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({ name: cat, label: cat, value: cat }))}
+                    value={editFormData.lead_category || ""}
+                    onChange={(val) => setEditFormData({ ...editFormData, lead_category: val || "" })}
+                    placeholder="Select Category..."
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Website URL (Optional)</label>
@@ -1878,8 +2402,7 @@ const LeadList = ({
               onSubmit={async (e) => {
                 e.preventDefault();
                 const isValid = validateForm(followUpData, {
-                  title: { required: true, minLength: 2, label: "Task Title" },
-                  description: { required: true, minLength: 2, label: "Description" },
+                  title: { required: true, minLength: 2, label: "Title" },
                   followup_date: { required: true, label: "Follow-up Date" },
                   timeHour: { required: true, label: "Follow-up Hour" },
                   timeMinute: { required: true, label: "Follow-up Minute" },
@@ -1940,13 +2463,13 @@ const LeadList = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Task Title <span className="text-rose-500">*</span></label>
+                  <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Title <span className="text-rose-500">*</span></label>
                   <input required type="text" placeholder="e.g. Discuss project scope" className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200" value={followUpData.title} onChange={(e) => setFollowUpData({ ...followUpData, title: e.target.value })} />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Description <span className="text-rose-500">*</span></label>
-                  <textarea required rows={3} placeholder="Add details about your follow-up..." className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200 resize-none" value={followUpData.description} onChange={(e) => setFollowUpData({ ...followUpData, description: e.target.value })} />
+                  <label className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Description</label>
+                  <textarea rows={3} placeholder="Add details about your follow-up..." className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#18254D]/30 focus:ring-4 focus:ring-[#18254D]/5 outline-none transition-all duration-200 resize-none" value={followUpData.description} onChange={(e) => setFollowUpData({ ...followUpData, description: e.target.value })} />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

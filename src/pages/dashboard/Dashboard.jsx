@@ -2,8 +2,11 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { Area, Line, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart } from "recharts";
-import { Users, UserPlus, Clock, CheckCircle2, ChevronRight, ChevronDown, AlertCircle, Filter, Calendar, TrendingUp, X, Bell, Info, Inbox, Activity, Mail, ArrowUpRight, ArrowRight, Lightbulb, BarChart2, LayoutGrid, FileText, BarChart3, Grip, Globe, Briefcase } from "lucide-react";
-import { BASE_URL } from "../../constants/config";
+import { Users, UserPlus, Clock, CheckCircle2, ChevronRight, ChevronDown, AlertCircle, Filter, Calendar, TrendingUp, X, Bell, Info, Inbox, Activity, Mail, ArrowUpRight, ArrowRight, Lightbulb, BarChart2, LayoutGrid, FileText, BarChart3, Grip, Globe, Briefcase, Plus, Loader2, Flame, Sun, Snowflake } from "lucide-react";
+import { BASE_URL, ACQUISITIONS_API, DEFAULT_ACQUISITION_SOURCES } from "../../constants/config";
+import { SERVICE_TYPES } from "../enquiries/EnquiryList";
+import { countries } from "../../utils/countries";
+import SearchableDropdown from "../../components/common/SearchableDropdown";
 import { addToGoogleCalendar } from "../../utils/calendar";
 import { toast } from "react-hot-toast";
 import { getAuthHeaders } from "../../utils/auth";
@@ -23,8 +26,119 @@ const parseLocalDate = (dateStr) => {
   return isNaN(date.getTime()) ? new Date() : date;
 };
 
+// Custom dropdown matching the CRM website UI (portaled so it never clips inside modals)
+function QuickSelectDropdown({ value, options, onChange, headerTitle, placeholder = "Select..." }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [portalStyle, setPortalStyle] = useState({});
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen || !triggerRef.current) return;
+
+    const updatePosition = () => {
+      if (!triggerRef.current) return;
+      const rect = triggerRef.current.getBoundingClientRect();
+      const windowHeight = window.innerHeight;
+      const maxDropdownHeight = 240;
+      const spaceBelow = windowHeight - rect.bottom;
+      const shouldOpenUp = spaceBelow < maxDropdownHeight && rect.top > spaceBelow;
+
+      setPortalStyle({
+        position: "fixed",
+        top: shouldOpenUp ? "auto" : `${rect.bottom + 8}px`,
+        bottom: shouldOpenUp ? `${windowHeight - rect.top + 8}px` : "auto",
+        left: `${rect.left}px`,
+        width: `${rect.width}px`,
+        zIndex: 100001,
+        transformOrigin: shouldOpenUp ? "bottom" : "top",
+      });
+    };
+
+    updatePosition();
+
+    const handleScrollResize = (e) => {
+      if (e.type === "scroll" && menuRef.current && menuRef.current.contains(e.target)) {
+        return;
+      }
+      updatePosition();
+    };
+
+    window.addEventListener("scroll", handleScrollResize, true);
+    window.addEventListener("resize", handleScrollResize);
+    return () => {
+      window.removeEventListener("scroll", handleScrollResize, true);
+      window.removeEventListener("resize", handleScrollResize);
+    };
+  }, [isOpen]);
+
+  const normalizedOptions = options.map((opt) =>
+    typeof opt === "string" ? { value: opt, label: opt, icon: null } : opt
+  );
+  const selectedOption = normalizedOptions.find((opt) => opt.value === value);
+
+  return (
+    <div className="relative" ref={triggerRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="w-full h-10 flex items-center justify-between px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold shadow-sm hover:border-[#18254D]/30 transition-all text-[#18254D]"
+      >
+        <span className={`flex items-center gap-2 truncate ${value ? "text-[#18254D]" : "text-slate-400 font-medium"}`}>
+          {selectedOption?.icon}
+          <span className="truncate">{selectedOption ? selectedOption.label : placeholder}</span>
+        </span>
+        <ChevronDown
+          size={16}
+          className={`text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {isOpen &&
+        createPortal(
+          <>
+            <div className="fixed inset-0 z-[100000]" onClick={() => setIsOpen(false)} />
+            <div
+              ref={menuRef}
+              style={portalStyle}
+              className="bg-white border border-slate-100 rounded-2xl shadow-2xl overflow-hidden animate-pop max-h-60 overflow-y-auto no-scrollbar"
+            >
+              {headerTitle && (
+                <div className="bg-[#18254D] px-4 py-2.5 border-b border-white/10 sticky top-0 z-10">
+                  <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">{headerTitle}</p>
+                </div>
+              )}
+              {normalizedOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setIsOpen(false);
+                  }}
+                  className={`w-full text-left px-4 py-2.5 text-xs font-semibold tracking-wider transition-colors flex items-center justify-between ${
+                    value === opt.value
+                      ? "bg-indigo-50 text-indigo-700 font-bold"
+                      : "text-[#18254D] hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    {opt.icon}
+                    <span className="truncate">{opt.label}</span>
+                  </span>
+                  {value === opt.value && <CheckCircle2 size={14} className="text-indigo-600 shrink-0" />}
+                </button>
+              ))}
+            </div>
+          </>,
+          document.body
+        )}
+    </div>
+  );
+}
+
 // Simple stat card component
-function StatCard({ title, value, trend, trendUp, badge, icon, description, delay = 0, colorClass, data, strokeColor, onClick, infoTooltip }) {
+function StatCard({ title, value, trend, trendUp, badge, icon, description, delay = 0, colorClass, data, strokeColor, onClick, infoTooltip, onAddClick, addTitle }) {
   const colorMap = {
     blue: { bg: "bg-blue-50", text: "text-blue-500", badgeBg: "bg-blue-50", badgeText: "text-blue-600" },
     teal: { bg: "bg-[#F0FDF4]", text: "text-[#16A34A]", badgeBg: "bg-[#DCFCE7]", badgeText: "text-[#16A34A]" },
@@ -60,17 +174,33 @@ function StatCard({ title, value, trend, trendUp, badge, icon, description, dela
             <p className="text-2xl font-bold text-[#18254D] mt-0.5 leading-none">{value}</p>
           </div>
         </div>
-        {badge && (
-          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${colors.badgeBg} ${colors.badgeText}`}>
-            {badge}
-          </span>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {badge && (
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${colors.badgeBg} ${colors.badgeText}`}>
+              {badge}
+            </span>
+          )}
+          {onAddClick && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onAddClick();
+              }}
+              title={addTitle || `Add ${title}`}
+              aria-label={addTitle || `Add ${title}`}
+              className="w-7 h-7 rounded-full bg-[#56B82F] hover:bg-[#499F27] text-white flex items-center justify-center shadow-sm transition-all active:scale-95 cursor-pointer"
+            >
+              <Plus size={15} strokeWidth={2.5} />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, aiModels = [], onSelectFollowUp, onNavigate, onMarkNotificationRead, onClearNotifications, loading = false }) {
+function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, aiModels = [], onSelectFollowUp, onNavigate, onMarkNotificationRead, onClearNotifications, onAddEnquiry, onAddLead, loading = false }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showAppSwitcher, setShowAppSwitcher] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -180,9 +310,124 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
   const [activeTaskTab, setActiveTaskTab] = useState("Overdue");
   const [currentUser, setCurrentUser] = useState(null);
   const [avatarError, setAvatarError] = useState(false);
+  const [showAddEnquiryModal, setShowAddEnquiryModal] = useState(false);
+  const [showAddLeadModal, setShowAddLeadModal] = useState(false);
+  const [isSavingQuickAdd, setIsSavingQuickAdd] = useState(false);
+  const [sourceOptions, setSourceOptions] = useState(DEFAULT_ACQUISITION_SOURCES);
+  const [quickEnquiryForm, setQuickEnquiryForm] = useState({
+    name: "",
+    countryCode: "+91",
+    phone: "",
+    email: "",
+    service_type: "Website Development",
+    website: "",
+    source: "Direct",
+    message: "",
+  });
+  const [quickLeadForm, setQuickLeadForm] = useState({
+    name: "",
+    countryCode: "+91",
+    phone: "",
+    email: "",
+    leadType: "Hot",
+    notes: "",
+    website: "",
+    source: "Website",
+    service_type: "",
+    lead_category: "",
+  });
   const dropdownRef = useRef(null);
   const yearDropdownRef = useRef(null);
   const monthDropdownRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadSources = async () => {
+      try {
+        const res = await fetch(ACQUISITIONS_API, { headers: getAuthHeaders() });
+        if (!res.ok) return;
+        const json = await res.json();
+        const list = Array.isArray(json) ? json : (json.data || json.acquisitions || []);
+        const names = list
+          .map((item) => (typeof item === "string" ? item : item?.name || item?.title || item?.source))
+          .filter(Boolean);
+        if (!cancelled && names.length > 0) {
+          setSourceOptions(names);
+        }
+      } catch {
+        // Keep default acquisition sources
+      }
+    };
+    loadSources();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleQuickAddEnquirySubmit = async (e) => {
+    e.preventDefault();
+    if (!quickEnquiryForm.name.trim()) {
+      toast.error("Please fill in name.");
+      return;
+    }
+    if (!onAddEnquiry) return;
+    setIsSavingQuickAdd(true);
+    try {
+      await onAddEnquiry({
+        ...quickEnquiryForm,
+        countryCode: quickEnquiryForm.phone.trim() ? quickEnquiryForm.countryCode : "",
+      });
+      setQuickEnquiryForm({
+        name: "",
+        countryCode: "+91",
+        phone: "",
+        email: "",
+        service_type: "Website Development",
+        website: "",
+        source: "Direct",
+        message: "",
+      });
+      setShowAddEnquiryModal(false);
+    } catch {
+      // Error toast handled in parent
+    } finally {
+      setIsSavingQuickAdd(false);
+    }
+  };
+
+  const handleQuickAddLeadSubmit = async (e) => {
+    e.preventDefault();
+    if (!quickLeadForm.name.trim()) {
+      toast.error("Please fill in lead name.");
+      return;
+    }
+    if (!onAddLead) return;
+    setIsSavingQuickAdd(true);
+    try {
+      const created = await onAddLead({
+        ...quickLeadForm,
+        countryCode: quickLeadForm.phone.trim() ? quickLeadForm.countryCode : "",
+        isLead: true,
+      });
+      if (created !== null) {
+        setQuickLeadForm({
+          name: "",
+          countryCode: "+91",
+          phone: "",
+          email: "",
+          leadType: "Hot",
+          notes: "",
+          website: "",
+          source: "Website",
+          service_type: "",
+          lead_category: "",
+        });
+        setShowAddLeadModal(false);
+      }
+    } finally {
+      setIsSavingQuickAdd(false);
+    }
+  };
 
   // Close dropdowns on click outside
   useEffect(() => {
@@ -201,7 +446,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
   }, []);
 
   // Lock scroll when any modal is open
-  useScrollLock(showNotifications || showViewAllModal || showAppSwitcher);
+  useScrollLock(showNotifications || showViewAllModal || showAppSwitcher || showAddEnquiryModal || showAddLeadModal);
 
   // Load user from localStorage and sync year with data
   useEffect(() => {
@@ -914,6 +1159,8 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
             strokeColor="#3B82F6"
             data={getLast6MonthsData(enquiries, 'date')}
             onClick={() => onNavigate("enquiries")}
+            onAddClick={() => setShowAddEnquiryModal(true)}
+            addTitle="Add New Enquiry"
           />
           <StatCard
             title="Total Leads"
@@ -927,6 +1174,8 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
             strokeColor="#2DD4BF"
             data={getLeadsLast6Months()}
             onClick={() => onNavigate("leads")}
+            onAddClick={() => setShowAddLeadModal(true)}
+            addTitle="Add New Lead"
           />
           <StatCard
             title="Total Clients"
@@ -967,7 +1216,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
                     <CheckCircle2 size={24} strokeWidth={2.5} />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-black tracking-tight">Tasks</h3>
+                    <h3 className="text-base font-bold text-black tracking-tight">Follow Ups</h3>
                     <p className="text-[12px] text-black font-medium">{displayTasks.length} {activeTaskTab.toLowerCase()}</p>
                   </div>
                 </div>
@@ -1357,6 +1606,291 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
             document.body
           )
         }
+        {showAddEnquiryModal &&
+          createPortal(
+            <div className="fixed inset-0 bg-[#18254D]/40 backdrop-blur-[2px] flex items-center justify-center z-[9999] p-4 animate-fade-in">
+              <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
+                  <div>
+                    <h3 className="text-lg font-bold text-[#18254D]">Add New Enquiry</h3>
+                    <p className="text-xs text-slate-500">Create a new enquiry directly from the dashboard</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddEnquiryModal(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <form onSubmit={handleQuickAddEnquirySubmit} className="p-6 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={quickEnquiryForm.name}
+                        onChange={(e) => setQuickEnquiryForm((prev) => ({ ...prev, name: e.target.value }))}
+                        placeholder="Enter full name"
+                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                      <input
+                        type="email"
+                        value={quickEnquiryForm.email}
+                        onChange={(e) => setQuickEnquiryForm((prev) => ({ ...prev, email: e.target.value }))}
+                        placeholder="name@company.com"
+                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F]"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Country Code</label>
+                      <SearchableDropdown
+                        options={Array.from(new Set(countries.map((c) => c.name))).map((name) => {
+                          const c = countries.find((country) => country.name === name);
+                          return { name: `${c.name} (${c.code})`, value: c.code, code: c.code };
+                        })}
+                        value={quickEnquiryForm.countryCode}
+                        onChange={(val) => setQuickEnquiryForm((prev) => ({ ...prev, countryCode: val || "+91" }))}
+                        placeholder="Search country..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+                      <input
+                        type="tel"
+                        value={quickEnquiryForm.phone}
+                        onChange={(e) => setQuickEnquiryForm((prev) => ({ ...prev, phone: e.target.value }))}
+                        placeholder="Enter phone number"
+                        className="w-full h-[42px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F]"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Service Type</label>
+                      <QuickSelectDropdown
+                        value={quickEnquiryForm.service_type}
+                        options={SERVICE_TYPES}
+                        onChange={(val) => setQuickEnquiryForm((prev) => ({ ...prev, service_type: val }))}
+                        headerTitle="Select Service Type"
+                        placeholder="Select a service type..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Source</label>
+                      <QuickSelectDropdown
+                        value={quickEnquiryForm.source}
+                        options={["Direct", ...sourceOptions.filter((s) => s !== "Direct")]}
+                        onChange={(val) => setQuickEnquiryForm((prev) => ({ ...prev, source: val }))}
+                        headerTitle="Select Source"
+                        placeholder="Select a source..."
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Website</label>
+                    <input
+                      type="text"
+                      value={quickEnquiryForm.website}
+                      onChange={(e) => setQuickEnquiryForm((prev) => ({ ...prev, website: e.target.value }))}
+                      placeholder="https://example.com"
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Message / Notes</label>
+                    <textarea
+                      rows={3}
+                      value={quickEnquiryForm.message}
+                      onChange={(e) => setQuickEnquiryForm((prev) => ({ ...prev, message: e.target.value }))}
+                      placeholder="Enter enquiry details..."
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F] resize-none"
+                    />
+                  </div>
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddEnquiryModal(false)}
+                      className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingQuickAdd}
+                      className="px-5 py-2 text-sm font-semibold text-white bg-[#18254D] hover:bg-[#1e2e5e] rounded-xl transition-colors flex items-center gap-2 disabled:opacity-60"
+                    >
+                      {isSavingQuickAdd && <Loader2 size={15} className="animate-spin" />}
+                      Save Enquiry
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>,
+            document.body
+          )}
+
+        {showAddLeadModal &&
+          createPortal(
+            <div className="fixed inset-0 bg-[#18254D]/40 backdrop-blur-[2px] flex items-center justify-center z-[9999] p-4 animate-fade-in">
+              <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
+                  <div>
+                    <h3 className="text-lg font-bold text-[#18254D]">Add New Lead</h3>
+                    <p className="text-xs text-slate-500">Create a new lead directly from the dashboard</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddLeadModal(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <form onSubmit={handleQuickAddLeadSubmit} className="p-6 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Lead Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={quickLeadForm.name}
+                        onChange={(e) => setQuickLeadForm((prev) => ({ ...prev, name: e.target.value }))}
+                        placeholder="Enter lead name"
+                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                      <input
+                        type="email"
+                        value={quickLeadForm.email}
+                        onChange={(e) => setQuickLeadForm((prev) => ({ ...prev, email: e.target.value }))}
+                        placeholder="name@company.com"
+                        className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F]"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Country Code</label>
+                      <SearchableDropdown
+                        options={Array.from(new Set(countries.map((c) => c.name))).map((name) => {
+                          const c = countries.find((country) => country.name === name);
+                          return { name: `${c.name} (${c.code})`, value: c.code, code: c.code };
+                        })}
+                        value={quickLeadForm.countryCode}
+                        onChange={(val) => setQuickLeadForm((prev) => ({ ...prev, countryCode: val || "+91" }))}
+                        placeholder="Search country..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+                      <input
+                        type="tel"
+                        value={quickLeadForm.phone}
+                        onChange={(e) => setQuickLeadForm((prev) => ({ ...prev, phone: e.target.value }))}
+                        placeholder="Phone number"
+                        className="w-full h-[42px] px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F]"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Lead Status</label>
+                      <QuickSelectDropdown
+                        value={quickLeadForm.leadType}
+                        options={[
+                          { value: "Hot", label: "Hot", icon: <Flame size={14} className="text-[#F43F5E] shrink-0" /> },
+                          { value: "Warm", label: "Warm", icon: <Sun size={14} className="text-[#F97316] shrink-0" /> },
+                          { value: "Cold", label: "Cold", icon: <Snowflake size={14} className="text-[#3B82F6] shrink-0" /> },
+                        ]}
+                        onChange={(val) => setQuickLeadForm((prev) => ({ ...prev, leadType: val }))}
+                        headerTitle="Select Lead Status"
+                        placeholder="Select Lead Status"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Source</label>
+                      <QuickSelectDropdown
+                        value={quickLeadForm.source}
+                        options={sourceOptions}
+                        onChange={(val) => setQuickLeadForm((prev) => ({ ...prev, source: val }))}
+                        headerTitle="Select Source"
+                        placeholder="Select a source..."
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Service Type</label>
+                      <QuickSelectDropdown
+                        value={quickLeadForm.service_type}
+                        options={SERVICE_TYPES}
+                        onChange={(val) => setQuickLeadForm((prev) => ({ ...prev, service_type: val }))}
+                        headerTitle="Select Service Type"
+                        placeholder="Select a service type..."
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+                      <QuickSelectDropdown
+                        value={quickLeadForm.lead_category}
+                        options={["Tech", "Social Media", "Renewals", "AMC"]}
+                        onChange={(val) => setQuickLeadForm((prev) => ({ ...prev, lead_category: val }))}
+                        headerTitle="Select Category"
+                        placeholder="Select a category..."
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Website</label>
+                    <input
+                      type="text"
+                      value={quickLeadForm.website}
+                      onChange={(e) => setQuickLeadForm((prev) => ({ ...prev, website: e.target.value }))}
+                      placeholder="https://example.com"
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+                    <textarea
+                      rows={3}
+                      value={quickLeadForm.notes}
+                      onChange={(e) => setQuickLeadForm((prev) => ({ ...prev, notes: e.target.value }))}
+                      placeholder="Enter lead notes..."
+                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#56B82F] resize-none"
+                    />
+                  </div>
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddLeadModal(false)}
+                      className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingQuickAdd}
+                      className="px-5 py-2 text-sm font-semibold text-white bg-[#18254D] hover:bg-[#1e2e5e] rounded-xl transition-colors flex items-center gap-2 disabled:opacity-60"
+                    >
+                      {isSavingQuickAdd && <Loader2 size={15} className="animate-spin" />}
+                      Save Lead
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>,
+            document.body
+          )}
       </div>
     </div>
   );

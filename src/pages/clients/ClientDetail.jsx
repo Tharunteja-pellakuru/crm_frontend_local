@@ -11,7 +11,8 @@ import DatePicker from "../../components/ui/DatePicker";
 import { countries } from "../../utils/countries";
 import { commonCurrencies, countryToCurrency, countryToStates } from "../../utils/locationData";
 import { CATEGORY_MAP, REVERSE_CATEGORY_MAP } from "../../constants/categoryConstants";
-import { BASE_URL } from "../../constants/config";
+import { BASE_URL, LOCAL_BASE_URL } from "../../constants/config";
+import { getAuthHeaders } from "../../utils/auth";
 import { generateClientSummary, suggestNextAction } from "../../services/aiService";
 import {
   ArrowLeft, Mail, Phone, MapPin, Sparkles, Send, Clock, FileText,
@@ -19,7 +20,7 @@ import {
   ChevronRight, Zap, Target, Pencil, RotateCcw, Flame,
   Sun, Snowflake, Search, Check, CheckCircle2, ChevronDown,
   Globe, UserCheck, UserX, Tag, DollarSign, Bell,
-  Loader2, Upload, Info, User, Trash2, BellRing, AlertTriangle
+  Loader2, Upload, Info, User, Trash2, BellRing, AlertTriangle, StickyNote
 } from "lucide-react";
 import SearchableDropdown from "../../components/common/SearchableDropdown";
 import ConvertToClientModal from "../../components/clients/ConvertToClientModal";
@@ -593,10 +594,184 @@ const ClientDetail = ({
   });
   const [showCalendarPrompt, setShowCalendarPrompt] = useState(false);
   const [calendarEventData, setCalendarEventData] = useState(null);
+  const [showNotesModal, setShowNotesModal] = useState(false);
+  const [notesFollowUp, setNotesFollowUp] = useState(null);
+  const [notesList, setNotesList] = useState([]);
+  const [notesLoading, setNotesLoading] = useState(false);
+  const [newNoteText, setNewNoteText] = useState("");
+  const [editingNoteId, setEditingNoteId] = useState(null);
+  const [editingNoteText, setEditingNoteText] = useState("");
+  const [isSavingNote, setIsSavingNote] = useState(false);
+  const [tabNotesList, setTabNotesList] = useState([]);
+  const [tabNotesLoading, setTabNotesLoading] = useState(false);
+  const [tabNewNoteText, setTabNewNoteText] = useState("");
+  const [tabSelectedFollowUpId, setTabSelectedFollowUpId] = useState("");
+
+  const fetchTabNotes = async () => {
+    const targetLeadId = leadId || clientId;
+    if (!targetLeadId) return;
+    setTabNotesLoading(true);
+    try {
+      const res = await fetch(`${LOCAL_BASE_URL}/api/get-notes?lead_id=${targetLeadId}`, {
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setTabNotesList(Array.isArray(data.notes) ? data.notes : []);
+      } else {
+        setTabNotesList([]);
+      }
+    } catch {
+      setTabNotesList([]);
+    } finally {
+      setTabNotesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "Notes") {
+      fetchTabNotes();
+    }
+  }, [activeTab, leadId, clientId]);
+
+  const handleTabAddNoteSubmit = async (e) => {
+    e.preventDefault();
+    const targetLeadId = leadId || clientId;
+    if (!tabNewNoteText.trim() || !targetLeadId) return;
+    setIsSavingNote(true);
+    try {
+      const res = await fetch(`${LOCAL_BASE_URL}/api/add-note`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          notes: tabNewNoteText.trim(),
+          lead_id: targetLeadId,
+          follow_id: tabSelectedFollowUpId || null,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.note) setTabNotesList((prev) => [data.note, ...prev]);
+        setTabNewNoteText("");
+        setTabSelectedFollowUpId("");
+        toast.success("Note added!");
+      } else {
+        toast.error("Failed to add note.");
+      }
+    } catch {
+      toast.error("Error adding note.");
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const handleOpenNotesModal = async (fu) => {
+    setNotesFollowUp(fu);
+    setShowNotesModal(true);
+    setNewNoteText("");
+    setEditingNoteId(null);
+    setEditingNoteText("");
+    setNotesLoading(true);
+    try {
+      const targetLeadId = fu.leadId || fu.clientId || leadId || clientId || "";
+      const params = new URLSearchParams({ follow_id: String(fu.id) });
+      if (targetLeadId) {
+        params.set("lead_id", String(targetLeadId));
+        params.set("scope", "related");
+      }
+      const res = await fetch(`${LOCAL_BASE_URL}/api/get-notes?${params.toString()}`, {
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNotesList(Array.isArray(data.notes) ? data.notes : []);
+      } else {
+        setNotesList([]);
+      }
+    } catch {
+      toast.error("Failed to load notes.");
+      setNotesList([]);
+    } finally {
+      setNotesLoading(false);
+    }
+  };
+
+  const handleAddNoteSubmit = async (e) => {
+    e.preventDefault();
+    if (!newNoteText.trim() || !notesFollowUp) return;
+    setIsSavingNote(true);
+    try {
+      const res = await fetch(`${LOCAL_BASE_URL}/api/add-note`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          notes: newNoteText.trim(),
+          follow_id: notesFollowUp.id,
+          lead_id: notesFollowUp.leadId || notesFollowUp.clientId || leadId || clientId || null,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.note) setNotesList((prev) => [data.note, ...prev]);
+        setNewNoteText("");
+        toast.success("Note added!");
+      } else {
+        toast.error("Failed to add note.");
+      }
+    } catch {
+      toast.error("Error adding note.");
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const handleUpdateNoteSave = async (noteId) => {
+    if (!editingNoteText.trim()) return;
+    setIsSavingNote(true);
+    try {
+      const res = await fetch(`${LOCAL_BASE_URL}/api/update-note/${noteId}`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ notes: editingNoteText.trim() }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.note) {
+          setNotesList((prev) => prev.map((n) => (n.id === noteId ? data.note : n)));
+        }
+        setEditingNoteId(null);
+        setEditingNoteText("");
+        toast.success("Note updated!");
+      } else {
+        toast.error("Failed to update note.");
+      }
+    } catch {
+      toast.error("Error updating note.");
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const handleDeleteNoteItem = async (noteId) => {
+    try {
+      const res = await fetch(`${LOCAL_BASE_URL}/api/delete-note/${noteId}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        setNotesList((prev) => prev.filter((n) => n.id !== noteId));
+        toast.success("Note deleted!");
+      } else {
+        toast.error("Failed to delete note.");
+      }
+    } catch {
+      toast.error("Error deleting note.");
+    }
+  };
 
   useScrollLock(
     showEditModal || showAddFollowUpModal || isLogging ||
-    showCompletionModal || showOnboardModal || showEditFollowUpModal || showAddAnotherPrompt || showCalendarPrompt
+    showCompletionModal || showOnboardModal || showEditFollowUpModal || showAddAnotherPrompt || showCalendarPrompt || showNotesModal
   );
 
   useEffect(() => {
@@ -1120,6 +1295,7 @@ const handleEditFollowUpSubmit = async (e) => {
         {[
           { id: "Details", label: "Details", icon: <Info size={16} /> },
           ...(isLead ? [{ id: "Follow Ups", label: "Follow Ups", icon: <Clock size={16} /> }] : []),
+          ...(isLead ? [{ id: "Notes", label: "Notes", icon: <StickyNote size={16} /> }] : []),
           ...(isLead ? [{ id: "Conversations", label: "Conversations", icon: <MessageSquare size={16} /> }] : []),
           ...(isLead ? [] : [{ id: "Projects", label: "Projects", icon: <Briefcase size={16} /> }])
         ].map((tab) => (
@@ -1562,6 +1738,47 @@ const handleEditFollowUpSubmit = async (e) => {
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
+                                const now = new Date();
+                                setCompletionDate(now.toLocaleDateString("en-CA"));
+                                setCompletionHour((now.getHours() % 12 || 12).toString());
+                                setCompletionMinute(now.getMinutes().toString().padStart(2, "0"));
+                                setCompletionPeriod(now.getHours() >= 12 ? "PM" : "AM");
+                                setCompletingFollowUpId(fu.id);
+                                setCompletionBrief("");
+                                setShowCompletionModal(true);
+                              }}
+                              className="group relative w-8 h-8 flex items-center justify-center bg-emerald-50 text-emerald-500 border border-emerald-100 hover:bg-emerald-100 hover:text-emerald-600 rounded-lg transition-colors"
+                            >
+                              <CheckCircle2 size={14} />
+                              <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                                Mark as Completed
+                              </div>
+                            </button>
+                            <button
+                              aria-label="Follow-up Notes"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenNotesModal(fu);
+                              }}
+                              className="group relative w-8 h-8 flex items-center justify-center bg-amber-50 text-amber-500 border border-amber-100 hover:bg-amber-100 hover:text-amber-600 rounded-lg transition-colors"
+                            >
+                              <StickyNote size={14} />
+                              <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                                Add Notes
+                              </div>
+                            </button>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleAddToCalendar(fu); }}
+                              className="group relative w-8 h-8 flex items-center justify-center bg-indigo-50 text-indigo-500 border border-indigo-100 hover:bg-indigo-100 hover:text-indigo-600 rounded-lg transition-colors"
+                            >
+                              <Calendar size={14} />
+                              <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                                Add to Google Calendar
+                              </div>
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 const fuDate = parseLocalDate(fu.followup_date || fu.dueDate);
                                 let hours = fuDate.getHours();
                                 const period = hours >= 12 ? "PM" : "AM";
@@ -1590,34 +1807,6 @@ const handleEditFollowUpSubmit = async (e) => {
                                 Edit Follow-up
                               </div>
                             </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const now = new Date();
-                                setCompletionDate(now.toLocaleDateString("en-CA"));
-                                setCompletionHour((now.getHours() % 12 || 12).toString());
-                                setCompletionMinute(now.getMinutes().toString().padStart(2, "0"));
-                                setCompletionPeriod(now.getHours() >= 12 ? "PM" : "AM");
-                                setCompletingFollowUpId(fu.id);
-                                setCompletionBrief("");
-                                setShowCompletionModal(true);
-                              }}
-                              className="group relative w-8 h-8 flex items-center justify-center bg-emerald-50 text-emerald-500 border border-emerald-100 hover:bg-emerald-100 hover:text-emerald-600 rounded-lg transition-colors"
-                            >
-                              <CheckCircle2 size={14} />
-                              <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-                                Mark as Completed
-                              </div>
-                            </button>
-                            {/* <button
-                              onClick={(e) => { e.stopPropagation(); handleAddToCalendar(fu); }}
-                              className="group relative w-8 h-8 flex items-center justify-center bg-indigo-50 text-indigo-500 border border-indigo-100 hover:bg-indigo-100 hover:text-indigo-600 rounded-lg transition-colors"
-                            >
-                              <Calendar size={14} />
-                              <div className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
-                                Add to Google Calendar
-                              </div>
-                            </button> */}
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1656,6 +1845,141 @@ const handleEditFollowUpSubmit = async (e) => {
           </div>
           </>
         </div>
+        )}
+
+        {activeTab === "Notes" && (
+          <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 w-full space-y-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-amber-50 text-amber-500 border border-amber-100 flex items-center justify-center">
+                  <StickyNote size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#18254D]">Notes</h3>
+                  <p className="text-xs text-slate-500">Notes for this lead and each follow-up</p>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
+                {tabNotesList.length} {tabNotesList.length === 1 ? "Note" : "Notes"}
+              </span>
+            </div>
+
+            {tabNotesLoading ? (
+              <div className="flex items-center justify-center py-10 text-slate-400 text-xs font-semibold gap-2">
+                <Loader2 size={16} className="animate-spin" /> Loading notes...
+              </div>
+            ) : tabNotesList.length === 0 ? (
+              <div className="text-center py-10 px-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                <StickyNote className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                <p className="text-sm font-bold text-slate-600">No notes yet</p>
+                <p className="text-xs text-slate-400 mt-1">Add a note from any follow-up action icon.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {tabNotesList.map((note) => {
+                  const linkedFollowUp = note.follow_id
+                    ? clientFollowUps.find((fu) => String(fu.id) === String(note.follow_id))
+                    : null;
+                  return (
+                    <div key={note.id} className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                            note.follow_id
+                              ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                          }`}
+                        >
+                          {note.follow_id ? <Clock size={11} /> : <StickyNote size={11} />}
+                          {linkedFollowUp
+                            ? `Follow-up: ${linkedFollowUp.title}`
+                            : note.follow_id
+                              ? `Follow-up #${note.follow_id}`
+                              : "Lead Note"}
+                        </span>
+                        <span className="text-[11px] text-slate-400 font-medium">
+                          {note.created_by_name || "Admin"} •{" "}
+                          {note.created_at
+                            ? new Date(note.created_at).toLocaleString([], {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : ""}
+                        </span>
+                      </div>
+
+                      {editingNoteId === note.id ? (
+                        <div className="space-y-2">
+                          <textarea
+                            rows={2}
+                            value={editingNoteText}
+                            onChange={(e) => setEditingNoteText(e.target.value)}
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-[#18254D] outline-none focus:border-[#56B82F] resize-y min-h-[64px]"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingNoteId(null);
+                                setEditingNoteText("");
+                              }}
+                              className="px-3 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-200/60 rounded-lg"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSavingNote}
+                              onClick={async () => {
+                                await handleUpdateNoteSave(note.id);
+                                fetchTabNotes();
+                              }}
+                              className="px-3 py-1 text-xs font-bold text-white bg-[#18254D] rounded-lg hover:bg-slate-800 disabled:opacity-50"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-4">
+                          <p className="text-sm font-medium text-[#18254D] whitespace-pre-wrap flex-1">{note.notes}</p>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              aria-label="Edit Note"
+                              title="Edit Note"
+                              onClick={() => {
+                                setEditingNoteId(note.id);
+                                setEditingNoteText(note.notes || "");
+                              }}
+                              className="w-7 h-7 flex items-center justify-center bg-blue-50 text-blue-500 border border-blue-100 hover:bg-blue-100 hover:text-blue-600 rounded-lg transition-colors"
+                            >
+                              <Pencil size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Delete Note"
+                              title="Delete Note"
+                              onClick={async () => {
+                                await handleDeleteNoteItem(note.id);
+                                setTabNotesList((prev) => prev.filter((n) => n.id !== note.id));
+                              }}
+                              className="w-7 h-7 flex items-center justify-center bg-rose-50 text-rose-500 border border-rose-100 hover:bg-rose-100 hover:text-rose-600 rounded-lg transition-colors"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
 
       </div>
@@ -2399,6 +2723,134 @@ const handleEditFollowUpSubmit = async (e) => {
                 <X size={15} strokeWidth={2.5} />
                 Skip for Now
               </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {showNotesModal && notesFollowUp && createPortal(
+        <div className="fixed inset-0 bg-[#18254D]/40 backdrop-blur-[2px] z-[99999] flex items-center justify-center p-4 animate-fade-in">
+          <div className="absolute inset-0" onClick={() => setShowNotesModal(false)} />
+          <div className="relative z-10 bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 text-amber-500 flex items-center justify-center shrink-0">
+                  <StickyNote size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#18254D] truncate">Follow-up Notes</h3>
+                  <p className="text-xs text-slate-500 truncate">{notesFollowUp.title}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNotesModal(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              <form onSubmit={handleAddNoteSubmit} className="space-y-3">
+                <textarea
+                  rows={3}
+                  required
+                  value={newNoteText}
+                  onChange={(e) => setNewNoteText(e.target.value)}
+                  placeholder="Write a note for this follow-up..."
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#56B82F] outline-none transition-all resize-y min-h-[84px]"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isSavingNote || !newNoteText.trim()}
+                    className="px-4 py-2 bg-[#18254D] text-white rounded-xl text-xs font-bold tracking-wider flex items-center gap-2 hover:bg-slate-800 transition-all disabled:opacity-50"
+                  >
+                    {isSavingNote ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                    Add Note
+                  </button>
+                </div>
+              </form>
+
+              <div className="border-t border-slate-100 pt-4 space-y-3">
+                {notesLoading ? (
+                  <div className="flex items-center justify-center py-6 text-slate-400 text-xs font-semibold gap-2">
+                    <Loader2 size={15} className="animate-spin" /> Loading notes...
+                  </div>
+                ) : notesList.length === 0 ? (
+                  <p className="text-center text-xs text-slate-400 py-4">No notes added yet.</p>
+                ) : (
+                  notesList.map((note) => (
+                    <div key={note.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
+                      {editingNoteId === note.id ? (
+                        <div className="space-y-2">
+                          <textarea
+                            rows={2}
+                            value={editingNoteText}
+                            onChange={(e) => setEditingNoteText(e.target.value)}
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-[#18254D] outline-none focus:border-[#56B82F] resize-y min-h-[64px]"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingNoteId(null);
+                                setEditingNoteText("");
+                              }}
+                              className="px-3 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-200/60 rounded-lg"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSavingNote}
+                              onClick={() => handleUpdateNoteSave(note.id)}
+                              className="px-3 py-1 text-xs font-bold text-white bg-[#18254D] rounded-lg hover:bg-slate-800 disabled:opacity-50"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-xs font-medium text-[#18254D] whitespace-pre-wrap">{note.notes}</p>
+                          <div className="flex items-center justify-between text-[10px] text-slate-400">
+                            <span>
+                              {note.created_by_name || "Admin"} •{" "}
+                              {note.created_at ? new Date(note.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label="Edit Note"
+                                title="Edit Note"
+                                onClick={() => {
+                                  setEditingNoteId(note.id);
+                                  setEditingNoteText(note.notes || "");
+                                }}
+                                className="w-7 h-7 flex items-center justify-center bg-blue-50 text-blue-500 border border-blue-100 hover:bg-blue-100 hover:text-blue-600 rounded-lg transition-colors"
+                              >
+                                <Pencil size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Delete Note"
+                                title="Delete Note"
+                                onClick={() => handleDeleteNoteItem(note.id)}
+                                className="w-7 h-7 flex items-center justify-center bg-rose-50 text-rose-500 border border-rose-100 hover:bg-rose-100 hover:text-rose-600 rounded-lg transition-colors"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>,

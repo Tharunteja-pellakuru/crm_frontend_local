@@ -7,6 +7,7 @@ import {
   UserCheck,
   Briefcase,
   Settings,
+  Puzzle,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -38,6 +39,7 @@ function Sidebar({
     { id: "leads", label: "Leads", icon: Target },
     { id: "clients", label: "Clients", icon: UserCheck },
     { id: "projects", label: "Projects", icon: Briefcase },
+    { id: "addons", label: "Add ons", icon: Puzzle },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 

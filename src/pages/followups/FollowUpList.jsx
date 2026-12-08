@@ -32,8 +32,12 @@ import {
   AlignLeft,
   UserCheck,
   ArrowUpDown,
+  StickyNote,
 } from "lucide-react";
+import { LOCAL_BASE_URL } from "../../constants/config";
+import { getAuthHeaders } from "../../utils/auth";
 import SearchableDropdown from "../../components/common/SearchableDropdown";
+import InlineCellDropdown from "../../components/common/InlineCellDropdown";
 import {
   CATEGORY_MAP,
   REVERSE_CATEGORY_MAP,
@@ -85,6 +89,16 @@ const FollowUpList = ({
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeFilter, setActiveFilter] = useState("All");
+
+  const handleInlineFollowUpUpdate = (f, patch) => {
+    if (!onEditFollowUp) return;
+    onEditFollowUp({
+      ...f,
+      ...patch,
+      followup_status: f.followup_status || (f.status === "completed" ? "Completed" : "Pending"),
+      followup_date: f.followup_date || f.dueDate,
+    });
+  };
   const [sortBy, setSortBy] = useState("default");
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
   const sortButtonRef = useRef(null);
@@ -143,6 +157,8 @@ const FollowUpList = ({
   });
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [monthFilter, setMonthFilter] = useState("All");
+  const [yearFilter, setYearFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [modeFilter, setModeFilter] = useState("All");
@@ -176,6 +192,118 @@ const FollowUpList = ({
   const [isCompHourOpen, setIsCompHourOpen] = useState(false);
   const [isCompMinOpen, setIsCompMinOpen] = useState(false);
   const [isCompPeriodOpen, setIsCompPeriodOpen] = useState(false);
+  const [showNotesModal, setShowNotesModal] = useState(false);
+  const [notesFollowUp, setNotesFollowUp] = useState(null);
+  const [notesList, setNotesList] = useState([]);
+  const [notesLoading, setNotesLoading] = useState(false);
+  const [newNoteText, setNewNoteText] = useState("");
+  const [editingNoteId, setEditingNoteId] = useState(null);
+  const [editingNoteText, setEditingNoteText] = useState("");
+  const [isSavingNote, setIsSavingNote] = useState(false);
+
+  const handleOpenNotesModal = async (f) => {
+    setNotesFollowUp(f);
+    setShowNotesModal(true);
+    setNewNoteText("");
+    setEditingNoteId(null);
+    setEditingNoteText("");
+    setNotesLoading(true);
+    try {
+      const leadId = f.leadId || f.clientId || "";
+      const params = new URLSearchParams({ follow_id: String(f.id) });
+      if (leadId) {
+        params.set("lead_id", String(leadId));
+        params.set("scope", "related");
+      }
+      const res = await fetch(`${LOCAL_BASE_URL}/api/get-notes?${params.toString()}`, {
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNotesList(Array.isArray(data.notes) ? data.notes : []);
+      } else {
+        setNotesList([]);
+      }
+    } catch {
+      toast.error("Failed to load notes.");
+      setNotesList([]);
+    } finally {
+      setNotesLoading(false);
+    }
+  };
+
+  const handleAddNoteSubmit = async (e) => {
+    e.preventDefault();
+    if (!newNoteText.trim() || !notesFollowUp) return;
+    setIsSavingNote(true);
+    try {
+      const res = await fetch(`${LOCAL_BASE_URL}/api/add-note`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          notes: newNoteText.trim(),
+          follow_id: notesFollowUp.id,
+          lead_id: notesFollowUp.leadId || notesFollowUp.clientId || null,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.note) setNotesList((prev) => [data.note, ...prev]);
+        setNewNoteText("");
+        toast.success("Note added!");
+      } else {
+        toast.error("Failed to add note.");
+      }
+    } catch {
+      toast.error("Error adding note.");
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const handleUpdateNoteSave = async (noteId) => {
+    if (!editingNoteText.trim()) return;
+    setIsSavingNote(true);
+    try {
+      const res = await fetch(`${LOCAL_BASE_URL}/api/update-note/${noteId}`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ notes: editingNoteText.trim() }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.note) {
+          setNotesList((prev) => prev.map((n) => (n.id === noteId ? data.note : n)));
+        }
+        setEditingNoteId(null);
+        setEditingNoteText("");
+        toast.success("Note updated!");
+      } else {
+        toast.error("Failed to update note.");
+      }
+    } catch {
+      toast.error("Error updating note.");
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const handleDeleteNoteItem = async (noteId) => {
+    try {
+      const res = await fetch(`${LOCAL_BASE_URL}/api/delete-note/${noteId}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        setNotesList((prev) => prev.filter((n) => n.id !== noteId));
+        toast.success("Note deleted!");
+      } else {
+        toast.error("Failed to delete note.");
+      }
+    } catch {
+      toast.error("Error deleting note.");
+    }
+  };
   const filterButtonRef = useRef(null);
   const filterPopupRef = useRef(null);
   const [filterPopupStyle, setFilterPopupStyle] = useState({});
@@ -234,7 +362,7 @@ const FollowUpList = ({
     };
   }, [isFilterPopupOpen, updateFilterPopupPosition]);
 
-  useScrollLock(showAddModal || showCompletionModal || showDetailsModal || showAddAnotherPrompt || isFilterPopupOpen);
+  useScrollLock(showAddModal || showCompletionModal || showDetailsModal || showAddAnotherPrompt || isFilterPopupOpen || showNotesModal);
 
   const getClientById = (id, leadId, projectId, followUp = null) => {
     if (!id && !leadId && !projectId && !followUp?.leadName) return null;
@@ -318,6 +446,14 @@ const FollowUpList = ({
       const categoryNum = parseInt(REVERSE_CATEGORY_MAP[categoryFilter]);
       const entityCategory = client?.category || client?.projectCategory || client?.leadCategory || 1;
       if (entityCategory !== categoryNum) return false;
+    }
+
+    if (monthFilter !== "All" || yearFilter !== "All") {
+      if (!f.dueDate) return false;
+      const d = parseLocalDate(f.dueDate);
+      if (isNaN(d.getTime())) return false;
+      if (monthFilter !== "All" && String(d.getMonth() + 1).padStart(2, "0") !== monthFilter) return false;
+      if (yearFilter !== "All" && String(d.getFullYear()) !== yearFilter) return false;
     }
 
     if (priorityFilter !== "All") {
@@ -428,7 +564,6 @@ const FollowUpList = ({
 
     const isValid = validateForm(formData, {
       title: { required: true, minLength: 2, label: "Title" },
-      description: { required: true, label: "Description" },
       clientId: { required: true, label: "Client/Lead Name" },
       followup_date: { required: true, label: "Follow-up Date" },
       timeHour: { required: true, label: "Follow-up Hour" },
@@ -845,21 +980,23 @@ const FollowUpList = ({
                 <button
                   onClick={() => setIsFilterPopupOpen(!isFilterPopupOpen)}
                   className={`w-full sm:w-auto h-[38px] flex items-center justify-center gap-2.5 px-6 py-2 rounded-[10px] text-[12px] font-bold tracking-widest transition-all shadow-sm active:scale-95 group border ${
-                  startDate || endDate || (typeFilter === "Active" && categoryFilter !== "All") || priorityFilter !== "All" || modeFilter !== "All" || statusFilter !== "All"
+                  startDate || endDate || monthFilter !== "All" || yearFilter !== "All" || (typeFilter === "Active" && categoryFilter !== "All") || priorityFilter !== "All" || modeFilter !== "All" || statusFilter !== "All"
                     ? "bg-secondary/5 border-secondary text-secondary"
                     : "bg-slate-50 border-slate-100 text-[#18254D] hover:bg-white hover:border-slate-200 shadow-slate-200/50"
                 }`}
               >
                 <Filter
                   size={14}
-                  className={(startDate || endDate || (typeFilter === "Active" && categoryFilter !== "All") || priorityFilter !== "All" || modeFilter !== "All" || statusFilter !== "All") ? "text-secondary" : "text-slate-400"}
+                  className={(startDate || endDate || monthFilter !== "All" || yearFilter !== "All" || (typeFilter === "Active" && categoryFilter !== "All") || priorityFilter !== "All" || modeFilter !== "All" || statusFilter !== "All") ? "text-secondary" : "text-slate-400"}
                 />
                 <span>FILTERS</span>
-                {(startDate || endDate || (typeFilter === "Active" && categoryFilter !== "All") || priorityFilter !== "All" || modeFilter !== "All" || statusFilter !== "All") && (
+                {(startDate || endDate || monthFilter !== "All" || yearFilter !== "All" || (typeFilter === "Active" && categoryFilter !== "All") || priorityFilter !== "All" || modeFilter !== "All" || statusFilter !== "All") && (
                   <span className="flex items-center justify-center w-5 h-5 bg-secondary text-white text-[10px] font-black rounded-full ml-1 shadow-sm">
                     {[
                       !!startDate,
                       !!endDate,
+                      monthFilter !== "All",
+                      yearFilter !== "All",
                       (typeFilter === "Active" && categoryFilter !== "All"),
                       priorityFilter !== "All",
                       modeFilter !== "All",
@@ -896,11 +1033,13 @@ const FollowUpList = ({
                             Filter Follow-ups
                           </h3>
                         </div>
-                        {(startDate || endDate || (typeFilter === "Active" && categoryFilter !== "All") || priorityFilter !== "All" || modeFilter !== "All" || statusFilter !== "All") && (
+                        {(startDate || endDate || monthFilter !== "All" || yearFilter !== "All" || (typeFilter === "Active" && categoryFilter !== "All") || priorityFilter !== "All" || modeFilter !== "All" || statusFilter !== "All") && (
                           <button
                             onClick={() => {
                               setStartDate("");
                               setEndDate("");
+                              setMonthFilter("All");
+                              setYearFilter("All");
                               setCategoryFilter("All");
                               setPriorityFilter("All");
                               setModeFilter("All");
@@ -959,6 +1098,64 @@ const FollowUpList = ({
                             value={statusFilter}
                             onChange={setStatusFilter}
                           />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-[10px] font-black text-slate-400 tracking-[0.2em] uppercase ml-1">
+                            Month & Year
+                          </label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <SearchableDropdown
+                              placeholder="Month"
+                              options={[
+                                { value: "All", name: "All Months", label: "All Months" },
+                                ...[
+                                  "January",
+                                  "February",
+                                  "March",
+                                  "April",
+                                  "May",
+                                  "June",
+                                  "July",
+                                  "August",
+                                  "September",
+                                  "October",
+                                  "November",
+                                  "December",
+                                ].map((name, idx) => {
+                                  const val = String(idx + 1).padStart(2, "0");
+                                  return { value: val, name, label: name };
+                                }),
+                              ]}
+                              value={monthFilter}
+                              onChange={(val) => {
+                                setMonthFilter(val || "All");
+                                setCurrentPage(1);
+                              }}
+                            />
+                            <SearchableDropdown
+                              placeholder="Year"
+                              options={(() => {
+                                const years = new Set([String(new Date().getFullYear())]);
+                                (followUps || []).forEach((item) => {
+                                  if (!item?.dueDate) return;
+                                  const d = parseLocalDate(item.dueDate);
+                                  if (!isNaN(d.getTime())) years.add(String(d.getFullYear()));
+                                });
+                                return [
+                                  { value: "All", name: "All Years", label: "All Years" },
+                                  ...Array.from(years)
+                                    .sort((a, b) => Number(b) - Number(a))
+                                    .map((y) => ({ value: y, name: y, label: y })),
+                                ];
+                              })()}
+                              value={yearFilter}
+                              onChange={(val) => {
+                                setYearFilter(val || "All");
+                                setCurrentPage(1);
+                              }}
+                            />
+                          </div>
                         </div>
 
                         <div className="space-y-1.5">
@@ -1052,22 +1249,41 @@ const FollowUpList = ({
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-lg border-2 border-slate-50 shadow-md shrink-0 ${
                         f.status === 'completed' ? 'bg-success' : f.priority === 'High' ? 'bg-error' : f.priority === 'Medium' ? 'bg-warning' : 'bg-info'
                       }`}>
-                        {f.title.charAt(0).toUpperCase()}
+                        {(client?.name || "N").charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
                         <div className={`font-bold text-sm truncate ${f.status === 'completed' ? 'text-slate-400 line-through' : 'text-primary'}`}>
-                          {f.title}
+                          {client?.name || "No Client"}
                         </div>
                       </div>
                     </div>
-                    <span className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[12px] font-black uppercase tracking-[0.18em] border shadow-sm ${getPriorityBadge(f.priority)}`}>
-                      {React.createElement(getPriorityIcon(f.priority), { size: 12, strokeWidth: 2.2 })}
-                      {f.priority}
-                    </span>
+                    <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                      <InlineCellDropdown
+                        value={f.priority}
+                        disabled={!onEditFollowUp || f.status === "completed"}
+                        headerTitle="Select Priority"
+                        minMenuWidth={170}
+                        options={[
+                          { value: "High", label: "High", icon: React.createElement(getPriorityIcon("High"), { size: 12, className: "text-rose-500" }) },
+                          { value: "Medium", label: "Medium", icon: React.createElement(getPriorityIcon("Medium"), { size: 12, className: "text-amber-500" }) },
+                          { value: "Low", label: "Low", icon: React.createElement(getPriorityIcon("Low"), { size: 12, className: "text-sky-500" }) },
+                        ]}
+                        onSelect={(newPriority) => handleInlineFollowUpUpdate(f, { priority: newPriority })}
+                        renderTrigger={(isOpen) => (
+                          <span className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[12px] font-black uppercase tracking-[0.18em] border shadow-sm hover:brightness-95 transition-all ${getPriorityBadge(f.priority)}`}>
+                            {React.createElement(getPriorityIcon(f.priority), { size: 12, strokeWidth: 2.2 })}
+                            <span>{f.priority}</span>
+                            {onEditFollowUp && f.status !== "completed" && (
+                              <ChevronDown size={11} className={`opacity-70 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                            )}
+                          </span>
+                        )}
+                      />
+                    </div>
                   </div>
 
                   <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-[12px] font-medium text-slate-500">
-                    Lead Name: <span className="font-semibold text-slate-700">{client?.name || "No Client"}</span>
+                    Title: <span className={`font-semibold text-slate-700 ${f.status === 'completed' ? 'line-through opacity-60' : ''}`}>{f.title}</span>
                   </div>
 
                   <div className="space-y-3 mb-4">
@@ -1083,19 +1299,37 @@ const FollowUpList = ({
                     </div>
                     
                     <div className="flex items-center justify-between px-1">
-                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 shadow-sm transition-all w-fit whitespace-nowrap ${getModeBadge(f.followup_mode)}`}>
-                        {React.createElement(
-                          f.followup_mode?.toLowerCase() === "call"
-                            ? Phone
-                            : f.followup_mode?.toLowerCase() === "meeting"
-                              ? Calendar
-                              : f.followup_mode?.toLowerCase() === "whatsapp"
-                                ? MessageSquare
-                                : Mail,
-                          { size: 10, strokeWidth: 2.1 },
+                      <InlineCellDropdown
+                        value={f.followup_mode || "Call"}
+                        disabled={!onEditFollowUp || f.status === "completed"}
+                        headerTitle="Select Mode"
+                        minMenuWidth={180}
+                        options={[
+                          { value: "Call", label: "Call", icon: <Phone size={12} className="text-emerald-600" /> },
+                          { value: "Email", label: "Email", icon: <Mail size={12} className="text-blue-600" /> },
+                          { value: "Meeting", label: "Meeting", icon: <Calendar size={12} className="text-purple-600" /> },
+                          { value: "Whatsapp", label: "Whatsapp", icon: <MessageSquare size={12} className="text-green-600" /> },
+                        ]}
+                        onSelect={(newMode) => handleInlineFollowUpUpdate(f, { followup_mode: newMode })}
+                        renderTrigger={(isOpen) => (
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 shadow-sm transition-all w-fit whitespace-nowrap hover:brightness-95 ${getModeBadge(f.followup_mode)}`}>
+                            {React.createElement(
+                              f.followup_mode?.toLowerCase() === "call"
+                                ? Phone
+                                : f.followup_mode?.toLowerCase() === "meeting"
+                                  ? Calendar
+                                  : f.followup_mode?.toLowerCase() === "whatsapp"
+                                    ? MessageSquare
+                                    : Mail,
+                              { size: 10, strokeWidth: 2.1 },
+                            )}
+                            <span className="whitespace-nowrap">{f.followup_mode}</span>
+                            {onEditFollowUp && f.status !== "completed" && (
+                              <ChevronDown size={11} className={`opacity-70 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                            )}
+                          </span>
                         )}
-                          <span className="whitespace-nowrap">{f.followup_mode}</span>
-                      </span>
+                      />
                       {f.status === "completed" && f.completed_at && (
                         <span className="text-[10px] font-black tracking-widest uppercase text-success">
                           Completed
@@ -1117,6 +1351,16 @@ const FollowUpList = ({
                       <ChevronRight size={14} />
                     </button>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        aria-label="Follow-up Notes"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenNotesModal(f);
+                        }}
+                        className="w-[34px] h-[34px] flex items-center justify-center bg-amber-50/50 border border-amber-100 rounded-[10px] text-amber-500 hover:bg-amber-100 transition-all active:scale-90 shadow-sm"
+                      >
+                        <StickyNote size={15} strokeWidth={2.3} />
+                      </button>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -1213,14 +1457,14 @@ const FollowUpList = ({
         {/* Desktop View: Table List */}
         <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 shadow-[0_6px_28px_rgba(24,37,77,0.08)] overflow-hidden w-full">
           <div className="w-full">
-            <table className="w-full border-collapse table-fixed">
+            <table className="w-full border-separate border-spacing-y-2 table-fixed">
               <thead>
                 <tr className="bg-slate-50/50">
-                  <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 w-[22%]">
-                    Title
-                  </th>
                   <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 w-[16%]">
                     Lead Name
+                  </th>
+                  <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 w-[22%]">
+                    Title
                   </th>
                   <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 w-[10%]">
                     Mode
@@ -1239,7 +1483,7 @@ const FollowUpList = ({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {filteredFollowUps.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="py-16 text-center">
@@ -1269,25 +1513,19 @@ const FollowUpList = ({
                           setSelectedFollowUpForDetails(f);
                           setShowDetailsModal(true);
                         }}
-                        className={`group transition-colors shadow-sm border border-slate-100 rounded-xl hover:shadow-md cursor-pointer ${
+                        className={`group transition-colors shadow-sm border border-slate-100 hover:shadow-md cursor-pointer ${
                           f.status === "completed" ? "opacity-70 bg-slate-50/30" : getRowBg(f.priority)
                         }`}
                       >
-                        <td className="p-4 border-y border-slate-100 first:border-l first:rounded-l-xl align-top">
-                          <h4
-                            className={`text-[13px] font-bold text-[#18254D] tracking-tight mb-1 cursor-pointer hover:text-secondary transition-colors ${f.status === "completed" ? "line-through opacity-60" : ""}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              client && onSelectClient && onSelectClient(client);
-                            }}
-                          >
-                            {f.title}
-                          </h4>
-                        </td>
-
-                        <td className="p-4 border-y border-slate-100 align-top">
+                        <td className="p-4 border-y border-slate-100 first:border-l align-top">
                           <div className="flex flex-col gap-1">
-                            <span className="text-[13px] font-bold text-secondary">
+                            <span
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                client && onSelectClient && onSelectClient(client);
+                              }}
+                              className="text-[13px] font-bold text-secondary cursor-pointer hover:underline"
+                            >
                               {client?.name || "No Client"}
                             </span>
                             {client?.status !== "Lead" && client?.status !== "Dismissed" && f.projectName && (
@@ -1299,26 +1537,69 @@ const FollowUpList = ({
                         </td>
 
                         <td className="p-4 border-y border-slate-100 align-top">
-                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 shadow-sm transition-all w-fit whitespace-nowrap ${getModeBadge(f.followup_mode)}`}>
-                            {React.createElement(
-                              f.followup_mode?.toLowerCase() === "call"
-                                ? Phone
-                                : f.followup_mode?.toLowerCase() === "meeting"
-                                  ? Calendar
-                                  : f.followup_mode?.toLowerCase() === "whatsapp"
-                                    ? MessageSquare
-                                    : Mail,
-                              { size: 10, strokeWidth: 2.1 },
-                            )}
-                            <span className="whitespace-nowrap">{f.followup_mode || "N/A"}</span>
-                          </span>
+                          <h4
+                            className={`text-[13px] font-bold text-[#18254D] tracking-tight mb-1 ${f.status === "completed" ? "line-through opacity-60" : ""}`}
+                          >
+                            {f.title}
+                          </h4>
                         </td>
 
-                        <td className="p-4 border-y border-slate-100 align-top">
-                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.1em] border shadow-sm ${getPriorityBadge(f.priority)}`}>
-                            {React.createElement(getPriorityIcon(f.priority), { size: 10, strokeWidth: 2.2 })}
-                            {f.priority}
-                          </span>
+                        <td className="p-4 border-y border-slate-100 align-top" onClick={(e) => e.stopPropagation()}>
+                          <InlineCellDropdown
+                            value={f.followup_mode || "Call"}
+                            disabled={!onEditFollowUp || f.status === "completed"}
+                            headerTitle="Select Mode"
+                            minMenuWidth={180}
+                            options={[
+                              { value: "Call", label: "Call", icon: <Phone size={12} className="text-emerald-600" /> },
+                              { value: "Email", label: "Email", icon: <Mail size={12} className="text-blue-600" /> },
+                              { value: "Meeting", label: "Meeting", icon: <Calendar size={12} className="text-purple-600" /> },
+                              { value: "Whatsapp", label: "Whatsapp", icon: <MessageSquare size={12} className="text-green-600" /> },
+                            ]}
+                            onSelect={(newMode) => handleInlineFollowUpUpdate(f, { followup_mode: newMode })}
+                            renderTrigger={(isOpen) => (
+                              <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 shadow-sm transition-all w-fit whitespace-nowrap hover:brightness-95 ${getModeBadge(f.followup_mode)}`}>
+                                {React.createElement(
+                                  f.followup_mode?.toLowerCase() === "call"
+                                    ? Phone
+                                    : f.followup_mode?.toLowerCase() === "meeting"
+                                      ? Calendar
+                                      : f.followup_mode?.toLowerCase() === "whatsapp"
+                                        ? MessageSquare
+                                        : Mail,
+                                  { size: 10, strokeWidth: 2.1 },
+                                )}
+                                <span className="whitespace-nowrap">{f.followup_mode || "N/A"}</span>
+                                {onEditFollowUp && f.status !== "completed" && (
+                                  <ChevronDown size={11} className={`opacity-70 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                                )}
+                              </span>
+                            )}
+                          />
+                        </td>
+
+                        <td className="p-4 border-y border-slate-100 align-top" onClick={(e) => e.stopPropagation()}>
+                          <InlineCellDropdown
+                            value={f.priority}
+                            disabled={!onEditFollowUp || f.status === "completed"}
+                            headerTitle="Select Priority"
+                            minMenuWidth={170}
+                            options={[
+                              { value: "High", label: "High", icon: React.createElement(getPriorityIcon("High"), { size: 12, className: "text-rose-500" }) },
+                              { value: "Medium", label: "Medium", icon: React.createElement(getPriorityIcon("Medium"), { size: 12, className: "text-amber-500" }) },
+                              { value: "Low", label: "Low", icon: React.createElement(getPriorityIcon("Low"), { size: 12, className: "text-sky-500" }) },
+                            ]}
+                            onSelect={(newPriority) => handleInlineFollowUpUpdate(f, { priority: newPriority })}
+                            renderTrigger={(isOpen) => (
+                              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.1em] border shadow-sm hover:brightness-95 transition-all ${getPriorityBadge(f.priority)}`}>
+                                {React.createElement(getPriorityIcon(f.priority), { size: 10, strokeWidth: 2.2 })}
+                                <span>{f.priority}</span>
+                                {onEditFollowUp && f.status !== "completed" && (
+                                  <ChevronDown size={11} className={`opacity-70 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                                )}
+                              </span>
+                            )}
+                          />
                         </td>
 
                         <td className="p-4 border-y border-slate-100 align-top whitespace-nowrap">
@@ -1339,7 +1620,7 @@ const FollowUpList = ({
                           </div>
                         </td>
 
-                        <td className="p-4 border-y border-slate-100 last:border-r last:rounded-r-xl align-top">
+                        <td className="p-4 border-y border-slate-100 last:border-r align-top">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={(e) => {
@@ -1367,6 +1648,20 @@ const FollowUpList = ({
                               {f.status === "completed" ? <Clock size={16} strokeWidth={2.5} /> : <CheckCircle2 size={16} strokeWidth={2.5} />}
                               <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
                                 {f.status === "completed" ? "Mark as Pending" : "Mark as Completed"}
+                              </div>
+                            </button>
+
+                            <button
+                              aria-label="Follow-up Notes"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenNotesModal(f);
+                              }}
+                              className="w-[34px] h-[34px] flex items-center justify-center bg-amber-50/50 border border-amber-100 rounded-[10px] text-amber-500 hover:bg-amber-100 transition-all active:scale-90 shadow-sm relative group/btn"
+                            >
+                              <StickyNote size={16} strokeWidth={2.3} />
+                              <div className="absolute bottom-[calc(100%+8px)] right-0 opacity-0 group-hover/btn:opacity-100 transition-opacity bg-[#18254D] text-white text-[10px] font-bold px-2.5 py-1 rounded-[6px] whitespace-nowrap pointer-events-none z-[100] shadow-md">
+                                Add Notes
                               </div>
                             </button>
 
@@ -2287,7 +2582,7 @@ const FollowUpList = ({
 
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-black text-slate-400 tracking-[0.18em] uppercase ml-1">
-                      Task Title <span className="text-error">*</span>
+                      Title <span className="text-error">*</span>
                     </label>
                     <input
                       required
@@ -2304,7 +2599,7 @@ const FollowUpList = ({
 
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-black text-slate-400 tracking-[0.18em] uppercase ml-1">
-                      Description <span className="text-error">*</span>
+                      Description
                     </label>
                     <textarea
                       disabled={formData.followup_status === "completed"}
@@ -2974,6 +3269,134 @@ const FollowUpList = ({
           </div>
         </div>
       , document.body)}
+
+      {showNotesModal && notesFollowUp && createPortal(
+        <div className="fixed inset-0 bg-[#18254D]/40 backdrop-blur-[2px] z-[99999] flex items-center justify-center p-4 animate-fade-in">
+          <div className="absolute inset-0" onClick={() => setShowNotesModal(false)} />
+          <div className="relative z-10 bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 text-amber-500 flex items-center justify-center shrink-0">
+                  <StickyNote size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#18254D] truncate">Follow-up Notes</h3>
+                  <p className="text-xs text-slate-500 truncate">{notesFollowUp.title}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNotesModal(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              <form onSubmit={handleAddNoteSubmit} className="space-y-3">
+                <textarea
+                  rows={3}
+                  required
+                  value={newNoteText}
+                  onChange={(e) => setNewNoteText(e.target.value)}
+                  placeholder="Write a note for this follow-up..."
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-[#18254D] placeholder:text-slate-400 focus:bg-white focus:border-[#56B82F] outline-none transition-all resize-y min-h-[84px]"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isSavingNote || !newNoteText.trim()}
+                    className="px-4 py-2 bg-[#18254D] text-white rounded-xl text-xs font-bold tracking-wider flex items-center gap-2 hover:bg-slate-800 transition-all disabled:opacity-50"
+                  >
+                    {isSavingNote ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                    Add Note
+                  </button>
+                </div>
+              </form>
+
+              <div className="border-t border-slate-100 pt-4 space-y-3">
+                {notesLoading ? (
+                  <div className="flex items-center justify-center py-6 text-slate-400 text-xs font-semibold gap-2">
+                    <Loader2 size={15} className="animate-spin" /> Loading notes...
+                  </div>
+                ) : notesList.length === 0 ? (
+                  <p className="text-center text-xs text-slate-400 py-4">No notes added yet.</p>
+                ) : (
+                  notesList.map((note) => (
+                    <div key={note.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
+                      {editingNoteId === note.id ? (
+                        <div className="space-y-2">
+                          <textarea
+                            rows={2}
+                            value={editingNoteText}
+                            onChange={(e) => setEditingNoteText(e.target.value)}
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-[#18254D] outline-none focus:border-[#56B82F] resize-y min-h-[64px]"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingNoteId(null);
+                                setEditingNoteText("");
+                              }}
+                              className="px-3 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-200/60 rounded-lg"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSavingNote}
+                              onClick={() => handleUpdateNoteSave(note.id)}
+                              className="px-3 py-1 text-xs font-bold text-white bg-[#18254D] rounded-lg hover:bg-slate-800 disabled:opacity-50"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-xs font-medium text-[#18254D] whitespace-pre-wrap">{note.notes}</p>
+                          <div className="flex items-center justify-between text-[10px] text-slate-400">
+                            <span>
+                              {note.created_by_name || "Admin"} •{" "}
+                              {note.created_at ? new Date(note.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label="Edit Note"
+                                title="Edit Note"
+                                onClick={() => {
+                                  setEditingNoteId(note.id);
+                                  setEditingNoteText(note.notes || "");
+                                }}
+                                className="w-7 h-7 flex items-center justify-center bg-blue-50 text-blue-500 border border-blue-100 hover:bg-blue-100 hover:text-blue-600 rounded-lg transition-colors"
+                              >
+                                <Edit2 size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Delete Note"
+                                title="Delete Note"
+                                onClick={() => handleDeleteNoteItem(note.id)}
+                                className="w-7 h-7 flex items-center justify-center bg-rose-50 text-rose-500 border border-rose-100 hover:bg-rose-100 hover:text-rose-600 rounded-lg transition-colors"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };

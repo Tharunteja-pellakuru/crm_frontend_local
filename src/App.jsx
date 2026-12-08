@@ -24,6 +24,7 @@ import ProjectOverview from "./pages/projects/ProjectOverview";
 import EnquiryList from "./pages/enquiries/EnquiryList";
 import FollowUpList from "./pages/followups/FollowUpList";
 import Settings from "./pages/settings/Settings";
+import AddOnsPage from "./pages/addons/AddOnsPage";
 import EmployeeAnalytics from "./pages/analytics/EmployeeAnalytics";
 import LoginPage from "./pages/auth/LoginPage";
 import HelpBot from "./components/common/HelpBot";
@@ -633,6 +634,8 @@ function AppRoutes() {
           state: lead.client_state || lead.state || "",
           notes: lead.message || "",
           source: lead.source || "",
+          service_type: lead.service_type || "",
+          lead_category: lead.lead_category || "",
           joinedDate: lead.created_at ? lead.created_at.split("T")[0] : new Date().toISOString().split("T")[0],
           lastContact: lead.updated_at ? lead.updated_at.split("T")[0] : new Date().toISOString().split("T")[0],
           avatar: `https://picsum.photos/100/100?random=${lead.lead_id || Math.floor(Math.random() * 100)}`,
@@ -785,6 +788,8 @@ function AppRoutes() {
             state: lead.client_state || lead.state || "",
             notes: lead.message || "",
             source: lead.source || "",
+            service_type: lead.service_type || "",
+            lead_category: lead.lead_category || "",
             joinedDate: lead.created_at
               ? lead.created_at.split("T")[0]
               : new Date().toISOString().split("T")[0],
@@ -869,6 +874,7 @@ function AppRoutes() {
         name: e.full_name,
         email: e.email || "",
         phone: e.phone_number,
+        countryCode: e.country_code || "",
         service_type: e.service_type || "",
         website: e.website_url,
         source: e.source || "",
@@ -1050,6 +1056,8 @@ function AppRoutes() {
           country_code: data.countryCode || "",
           enquiry_id: data.enquiry_id || null,
           source: data.source || "",
+          service_type: data.service_type || null,
+          lead_category: data.lead_category || null,
         };
 
         const res = await fetch(`${BASE_URL}/api/add-lead`, {
@@ -1095,6 +1103,8 @@ function AppRoutes() {
             avatar: `https://picsum.photos/100/100?random=${result.lead?.lead_id || Date.now() % 100}`,
             enquiry_id: result.lead?.enquiry_id || data.enquiry_id,
             source: result.lead?.source || data.source || "",
+            service_type: result.lead?.service_type || data.service_type || "",
+            lead_category: result.lead?.lead_category || data.lead_category || "",
             createdByName: result.lead?.created_by_name || JSON.parse(localStorage.getItem("user") || "{}")?.full_name || null,
             updatedByName: result.lead?.updated_by_name || null,
           };
@@ -1717,6 +1727,14 @@ function AppRoutes() {
           editData.source !== undefined && editData.source !== null
             ? editData.source
             : leadToUpdate.source || "",
+        service_type:
+          editData.service_type !== undefined && editData.service_type !== null
+            ? editData.service_type
+            : leadToUpdate.service_type || "",
+        lead_category:
+          editData.lead_category !== undefined && editData.lead_category !== null
+            ? editData.lead_category
+            : leadToUpdate.lead_category || "",
         notes:
           editData.notes !== undefined && editData.notes !== null
             ? editData.notes
@@ -1766,6 +1784,8 @@ function AppRoutes() {
           country: optimisticLead.country,
           country_code: sanitizeDialCode(optimisticLead.country_code),
           source: optimisticLead.source,
+          service_type: optimisticLead.service_type || null,
+          lead_category: optimisticLead.lead_category || null,
           message: optimisticLead.notes,
         }),
       });
@@ -2239,6 +2259,7 @@ function AppRoutes() {
           full_name: updatedData.name,
           email: updatedData.email?.trim() || null,
           phone_number: updatedData.phone,
+          country_code: updatedData.countryCode || null,
           service_type: updatedData.service_type || null,
           website_url: updatedData.website,
           source: updatedData.source,
@@ -2414,6 +2435,7 @@ function AppRoutes() {
           full_name: data.name,
           email: data.email?.trim() || null,
           phone_number: data.phone,
+          country_code: data.countryCode || null,
           service_type: data.service_type || null,
           website_url: data.website,
           source: data.source,
@@ -2702,6 +2724,8 @@ function AppRoutes() {
               onNavigate={(tab) => navigate(`/${tab}`)}
               onMarkNotificationRead={handleMarkNotificationRead}
               onClearNotifications={handleClearNotifications}
+              onAddEnquiry={handleAddEnquiry}
+              onAddLead={handleAddClient}
             />
           }
         />
@@ -2792,6 +2816,11 @@ function AppRoutes() {
               onRefreshProjects={refreshProjects}
             />
           }
+        />
+
+        <Route
+          path="/addons"
+          element={<AddOnsPage />}
         />
 
         <Route
