@@ -2794,9 +2794,9 @@ const LeadList = ({
 
       {/* ── ADD TO CALENDAR PROMPT ── */}
       {showCalendarPrompt && calendarEventData && createPortal(
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="absolute inset-0" onClick={() => { setShowCalendarPrompt(false); setCalendarEventData(null); }} />
-          <div className="relative z-10 bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-pop">
+          <div className="relative z-10 bg-white w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-3xl shadow-2xl border border-slate-100 animate-pop">
             {/* Header */}
             <div className="p-6 pb-4 flex flex-col items-center text-center">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-100 flex items-center justify-center mb-4 shadow-sm">

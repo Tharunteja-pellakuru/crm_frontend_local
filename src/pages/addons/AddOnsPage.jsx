@@ -9,7 +9,7 @@ import {
   CheckSquare,
   X,
 } from "lucide-react";
-import { LOCAL_BASE_URL } from "../../constants/config";
+import { BASE_URL } from "../../constants/config";
 import { getAuthHeaders } from "../../utils/auth";
 
 const AddOnsPage = () => {
@@ -24,7 +24,7 @@ const AddOnsPage = () => {
   const fetchTasks = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/get-tasks`, {
+      const res = await fetch(`${BASE_URL}/api/get-tasks`, {
         headers: getAuthHeaders(),
       });
       if (res.ok) {
@@ -49,7 +49,7 @@ const AddOnsPage = () => {
     if (!newTask.trim()) return;
     setIsSaving(true);
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/add-task`, {
+      const res = await fetch(`${BASE_URL}/api/add-task`, {
         method: "POST",
         headers: getAuthHeaders(),
         body: JSON.stringify({ task: newTask.trim() }),
@@ -74,7 +74,7 @@ const AddOnsPage = () => {
     if (!editingText.trim()) return;
     setIsSaving(true);
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/update-task/${id}`, {
+      const res = await fetch(`${BASE_URL}/api/update-task/${id}`, {
         method: "PUT",
         headers: getAuthHeaders(),
         body: JSON.stringify({ task: editingText.trim() }),
@@ -99,7 +99,7 @@ const AddOnsPage = () => {
 
   const handleDeleteTask = async (id) => {
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/delete-task/${id}`, {
+      const res = await fetch(`${BASE_URL}/api/delete-task/${id}`, {
         method: "DELETE",
         headers: getAuthHeaders(),
       });

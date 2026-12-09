@@ -11,7 +11,7 @@ import DatePicker from "../../components/ui/DatePicker";
 import { countries } from "../../utils/countries";
 import { commonCurrencies, countryToCurrency, countryToStates } from "../../utils/locationData";
 import { CATEGORY_MAP, REVERSE_CATEGORY_MAP } from "../../constants/categoryConstants";
-import { BASE_URL, LOCAL_BASE_URL } from "../../constants/config";
+import { BASE_URL } from "../../constants/config";
 import { getAuthHeaders } from "../../utils/auth";
 import { generateClientSummary, suggestNextAction } from "../../services/aiService";
 import {
@@ -612,7 +612,7 @@ const ClientDetail = ({
     if (!targetLeadId) return;
     setTabNotesLoading(true);
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/get-notes?lead_id=${targetLeadId}`, {
+      const res = await fetch(`${BASE_URL}/api/get-notes?lead_id=${targetLeadId}`, {
         headers: getAuthHeaders(),
       });
       if (res.ok) {
@@ -640,7 +640,7 @@ const ClientDetail = ({
     if (!tabNewNoteText.trim() || !targetLeadId) return;
     setIsSavingNote(true);
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/add-note`, {
+      const res = await fetch(`${BASE_URL}/api/add-note`, {
         method: "POST",
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -679,7 +679,7 @@ const ClientDetail = ({
         params.set("lead_id", String(targetLeadId));
         params.set("scope", "related");
       }
-      const res = await fetch(`${LOCAL_BASE_URL}/api/get-notes?${params.toString()}`, {
+      const res = await fetch(`${BASE_URL}/api/get-notes?${params.toString()}`, {
         headers: getAuthHeaders(),
       });
       if (res.ok) {
@@ -701,7 +701,7 @@ const ClientDetail = ({
     if (!newNoteText.trim() || !notesFollowUp) return;
     setIsSavingNote(true);
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/add-note`, {
+      const res = await fetch(`${BASE_URL}/api/add-note`, {
         method: "POST",
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -729,7 +729,7 @@ const ClientDetail = ({
     if (!editingNoteText.trim()) return;
     setIsSavingNote(true);
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/update-note/${noteId}`, {
+      const res = await fetch(`${BASE_URL}/api/update-note/${noteId}`, {
         method: "PUT",
         headers: getAuthHeaders(),
         body: JSON.stringify({ notes: editingNoteText.trim() }),
@@ -754,7 +754,7 @@ const ClientDetail = ({
 
   const handleDeleteNoteItem = async (noteId) => {
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/delete-note/${noteId}`, {
+      const res = await fetch(`${BASE_URL}/api/delete-note/${noteId}`, {
         method: "DELETE",
         headers: getAuthHeaders(),
       });
@@ -2123,8 +2123,8 @@ const handleEditFollowUpSubmit = async (e) => {
 
       {/* Log Activity Modal */}
       {isLogging && createPortal(
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in py-10">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden animate-zoom-in my-auto flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden animate-zoom-in my-auto flex flex-col max-h-[92dvh]">
             <div className="bg-slate-900 p-6 text-white relative shrink-0">
               <button onClick={() => setIsLogging(false)} className="absolute top-6 right-6 p-1.5 hover:bg-white/20 rounded-full transition-colors">
                 <X size={20} strokeWidth={2.5} />
@@ -2262,8 +2262,8 @@ const handleEditFollowUpSubmit = async (e) => {
 
       {/* Add Another Prompt */}
       {showAddAnotherPrompt && createPortal(
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl animate-pop text-center">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-sm w-full max-h-[92dvh] overflow-y-auto shadow-2xl animate-pop text-center">
             <h3 className="text-lg font-bold text-[#18254D] mb-2">Follow-up Completed</h3>
             <p className="text-sm text-slate-500 mb-6">Want to add another follow up or close?</p>
             <div className="flex gap-3">
@@ -2575,9 +2575,9 @@ const handleEditFollowUpSubmit = async (e) => {
 
       {/* ── DELETE FOLLOW-UP MODAL ── */}
       {showDeleteFollowUpModal && createPortal(
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
           <div className="absolute inset-0" onClick={() => setShowDeleteFollowUpModal(false)} />
-          <div className="relative z-10 bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-pop flex flex-col">
+          <div className="relative z-10 bg-white w-full max-w-md max-h-[92dvh] rounded-3xl shadow-2xl border border-slate-100 overflow-y-auto animate-pop flex flex-col">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-rose-50/50 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 bg-rose-100 text-rose-600 rounded-xl flex items-center justify-center border border-rose-200 shadow-sm">
@@ -2641,9 +2641,9 @@ const handleEditFollowUpSubmit = async (e) => {
 
       {/* ── ADD TO CALENDAR PROMPT ── */}
       {showCalendarPrompt && calendarEventData && createPortal(
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[99999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="absolute inset-0" onClick={() => { setShowCalendarPrompt(false); setCalendarEventData(null); }} />
-          <div className="relative z-10 bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-pop">
+          <div className="relative z-10 bg-white w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-3xl shadow-2xl border border-slate-100 animate-pop">
             {/* Header */}
             <div className="p-6 pb-4 flex flex-col items-center text-center">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-100 flex items-center justify-center mb-4 shadow-sm">

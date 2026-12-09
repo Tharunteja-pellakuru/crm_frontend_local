@@ -34,7 +34,7 @@ import {
   ArrowUpDown,
   StickyNote,
 } from "lucide-react";
-import { LOCAL_BASE_URL } from "../../constants/config";
+import { BASE_URL } from "../../constants/config";
 import { getAuthHeaders } from "../../utils/auth";
 import SearchableDropdown from "../../components/common/SearchableDropdown";
 import InlineCellDropdown from "../../components/common/InlineCellDropdown";
@@ -215,7 +215,7 @@ const FollowUpList = ({
         params.set("lead_id", String(leadId));
         params.set("scope", "related");
       }
-      const res = await fetch(`${LOCAL_BASE_URL}/api/get-notes?${params.toString()}`, {
+      const res = await fetch(`${BASE_URL}/api/get-notes?${params.toString()}`, {
         headers: getAuthHeaders(),
       });
       if (res.ok) {
@@ -237,7 +237,7 @@ const FollowUpList = ({
     if (!newNoteText.trim() || !notesFollowUp) return;
     setIsSavingNote(true);
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/add-note`, {
+      const res = await fetch(`${BASE_URL}/api/add-note`, {
         method: "POST",
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -265,7 +265,7 @@ const FollowUpList = ({
     if (!editingNoteText.trim()) return;
     setIsSavingNote(true);
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/update-note/${noteId}`, {
+      const res = await fetch(`${BASE_URL}/api/update-note/${noteId}`, {
         method: "PUT",
         headers: getAuthHeaders(),
         body: JSON.stringify({ notes: editingNoteText.trim() }),
@@ -290,7 +290,7 @@ const FollowUpList = ({
 
   const handleDeleteNoteItem = async (noteId) => {
     try {
-      const res = await fetch(`${LOCAL_BASE_URL}/api/delete-note/${noteId}`, {
+      const res = await fetch(`${BASE_URL}/api/delete-note/${noteId}`, {
         method: "DELETE",
         headers: getAuthHeaders(),
       });
@@ -2212,8 +2212,8 @@ const FollowUpList = ({
 
       {showAddAnotherPrompt &&
         createPortal(
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl animate-fade-in text-center">
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+            <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-sm w-full max-h-[92dvh] overflow-y-auto shadow-2xl animate-fade-in text-center">
               <h3 className="text-lg font-bold text-[#18254D] mb-2">Follow-up Completed</h3>
               <p className="text-sm text-slate-500 mb-6">Want to add another follow up or close?</p>
               <div className="flex gap-3">
@@ -3196,9 +3196,9 @@ const FollowUpList = ({
         )}
 
       {showCalendarPrompt && calendarEventData && createPortal(
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
           <div className="absolute inset-0" onClick={() => { setShowCalendarPrompt(false); setCalendarEventData(null); }} />
-          <div className="relative z-10 bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-fade-in flex flex-col">
+          <div className="relative z-10 bg-white w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-3xl shadow-2xl border border-slate-100 animate-fade-in flex flex-col">
             <div className="p-6 border-b border-slate-100 flex items-start justify-between gap-4 bg-white relative overflow-hidden">
               <div className="absolute top-0 right-0 p-8 opacity-5">
                 <Calendar size={100} />

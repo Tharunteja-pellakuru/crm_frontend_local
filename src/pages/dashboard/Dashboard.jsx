@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useScrollLock } from "../../hooks/useScrollLock";
 import { Area, Line, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart } from "recharts";
-import { Users, UserPlus, Clock, CheckCircle2, ChevronRight, ChevronDown, AlertCircle, Filter, Calendar, TrendingUp, X, Bell, Info, Inbox, Activity, Mail, ArrowUpRight, ArrowRight, Lightbulb, BarChart2, LayoutGrid, FileText, BarChart3, Grip, Globe, Briefcase, Plus, Loader2, Flame, Sun, Snowflake } from "lucide-react";
+import { Users, UserPlus, Clock, CheckCircle2, ChevronRight, ChevronDown, AlertCircle, Filter, Calendar, TrendingUp, X, Bell, Info, Inbox, Activity, Mail, ArrowUpRight, ArrowRight, Lightbulb, BarChart2, LayoutGrid, FileText, BarChart3, Grip, Globe, Briefcase, Plus, Loader2, Flame, Sun, Snowflake, CheckSquare } from "lucide-react";
 import { BASE_URL, ACQUISITIONS_API, DEFAULT_ACQUISITION_SOURCES } from "../../constants/config";
 import { SERVICE_TYPES } from "../enquiries/EnquiryList";
 import { countries } from "../../utils/countries";
@@ -137,6 +137,83 @@ function QuickSelectDropdown({ value, options, onChange, headerTitle, placeholde
   );
 }
 
+// Reusable Follow-up list card for Dashboard (Today / Overdue)
+function FollowUpListCard({ title, icon, subtitle, emptyText, items, isOverdueCard = false, clients, onSelectFollowUp, onViewAll }) {
+  return (
+    <div className="w-full bg-white rounded-xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 flex flex-col h-[400px] lg:min-h-0 lg:h-full overflow-hidden">
+      <div className="bg-white border-b border-slate-100 px-5 py-3.5">
+        <div className="flex flex-row justify-between items-center">
+          <div className="flex gap-3 items-center">
+            <div className={isOverdueCard ? "text-red-500" : "text-black"}>{icon}</div>
+            <div>
+              <h3 className="text-base font-bold text-black tracking-tight">{title}</h3>
+              <p className="text-[12px] text-black font-medium">{subtitle}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar animate-fade-in bg-slate-50/50">
+        {items.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-center p-6">
+            <CheckCircle2 size={32} className="text-slate-200 mb-3" />
+            <p className="text-[10px] font-bold text-black tracking-widest uppercase">
+              {emptyText}
+            </p>
+          </div>
+        ) : (
+          items.map((f) => {
+            const client = clients.find(
+              (c) =>
+                (f.clientId && (c.id == f.clientId || c.client_id == f.clientId)) ||
+                (f.leadId && (c.lead_id == f.leadId || c.id == f.leadId))
+            );
+            return (
+              <div
+                key={`dash-${title}-${f.id}`}
+                onClick={() => {
+                  if (!client) return;
+                  onSelectFollowUp(client);
+                }}
+                className="px-5 py-4 flex items-center justify-between border-b border-slate-100 last:border-0 hover:bg-white transition-colors cursor-pointer bg-slate-50/30 group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-[36px] h-[36px] rounded-full bg-slate-900 text-white flex items-center justify-center text-[14px] font-bold shrink-0 border-2 border-white shadow-sm">
+                    {client ? client.name.charAt(0).toUpperCase() : "F"}
+                  </div>
+                  <div className="flex flex-col min-w-0 pr-2">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <h4 className="text-[12px] font-semibold text-[#18254D] truncate group-hover:text-primary transition-colors">
+                        {f.title}
+                      </h4>
+                      {isOverdueCard ? (
+                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-red-100 text-red-600 shrink-0 tracking-wider">OVERDUE</span>
+                      ) : (
+                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-[#18254D] text-white shrink-0 tracking-wider">TODAY</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium">
+                      {client && <span className="text-black truncate max-w-[120px]">{client.name}</span>}
+                      {client && <span className="text-slate-300 shrink-0">•</span>}
+                      <span className={`flex items-center gap-1 shrink-0 whitespace-nowrap ${isOverdueCard ? "text-red-500" : "text-[#15B49F]"}`}>
+                        <Calendar size={10} strokeWidth={2.5} />
+                        {parseLocalDate(f.dueDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isOverdueCard ? "bg-red-50 text-red-500" : "bg-[#E6F8F5] text-[#15B49F]"}`}>
+                  <CheckCircle2 size={18} strokeWidth={3} />
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
 // Simple stat card component
 function StatCard({ title, value, trend, trendUp, badge, icon, description, delay = 0, colorClass, data, strokeColor, onClick, infoTooltip, onAddClick, addTitle }) {
   const colorMap = {
@@ -153,14 +230,14 @@ function StatCard({ title, value, trend, trendUp, badge, icon, description, dela
       className={`bg-[#FFFFFF] p-4 sm:p-5 rounded-xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 hover:-translate-y-1 hover:shadow-md transition-all duration-300 relative animate-fade-in-up flex flex-col justify-between hover:z-[60] ${onClick ? "cursor-pointer" : ""}`}
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center gap-3">
         <div className="flex items-center gap-3">
           <div className={`p-2.5 rounded-full ${colors.bg} ${colors.text}`}>
             {icon}
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h3 className="text-black text-xs font-semibold">{title}</h3>
+              <h3 className="text-black text-xs font-semibold tracking-wide [word-spacing:2px]">{title}</h3>
               {infoTooltip && (
                 <div className="relative group/tooltip flex items-center">
                   <Info size={14} className="text-black cursor-help hover:text-black transition-colors" />
@@ -171,7 +248,7 @@ function StatCard({ title, value, trend, trendUp, badge, icon, description, dela
                 </div>
               )}
             </div>
-            <p className="text-2xl font-bold text-[#18254D] mt-0.5 leading-none">{value}</p>
+            <p className="text-2xl font-bold text-[#18254D] mt-1.5 leading-none">{value}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -313,6 +390,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
   const [showAddEnquiryModal, setShowAddEnquiryModal] = useState(false);
   const [showAddLeadModal, setShowAddLeadModal] = useState(false);
   const [isSavingQuickAdd, setIsSavingQuickAdd] = useState(false);
+  const [dashboardTasks, setDashboardTasks] = useState([]);
   const [sourceOptions, setSourceOptions] = useState(DEFAULT_ACQUISITION_SOURCES);
   const [quickEnquiryForm, setQuickEnquiryForm] = useState({
     name: "",
@@ -344,7 +422,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
     let cancelled = false;
     const loadSources = async () => {
       try {
-        const res = await fetch(ACQUISITIONS_API, { headers: getAuthHeaders() });
+        const res = await fetch(ACQUISITIONS_API);
         if (!res.ok) return;
         const json = await res.json();
         const list = Array.isArray(json) ? json : (json.data || json.acquisitions || []);
@@ -359,6 +437,28 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
       }
     };
     loadSources();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadTasks = async () => {
+      try {
+        const res = await fetch(`${BASE_URL}/api/get-tasks`, {
+          headers: getAuthHeaders(),
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && Array.isArray(json.tasks)) {
+          setDashboardTasks(json.tasks);
+        }
+      } catch {
+        // Ignore if local tasks server is offline
+      }
+    };
+    loadTasks();
     return () => {
       cancelled = true;
     };
@@ -407,9 +507,11 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
       const created = await onAddLead({
         ...quickLeadForm,
         countryCode: quickLeadForm.phone.trim() ? quickLeadForm.countryCode : "",
+        status: "Lead",
         isLead: true,
       });
-      if (created !== null) {
+      if (created) {
+        toast.success("Lead added successfully!");
         setQuickLeadForm({
           name: "",
           countryCode: "+91",
@@ -1165,7 +1267,6 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
           <StatCard
             title="Total Leads"
             value={leadCount.toString()}
-            badge={leadsInfo.badge}
             trend={leadsInfo.trend}
             trendUp={leadsInfo.trendUp}
             icon={<UserPlus size={20} />}
@@ -1180,7 +1281,6 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
           <StatCard
             title="Total Clients"
             value={clientCount.toString()}
-            badge={clientsInfo.badge}
             trend={clientsInfo.trend}
             trendUp={clientsInfo.trendUp}
             icon={<Users size={20} />}
@@ -1206,315 +1306,97 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
         </div>
 
 
-        <div className="flex flex-col lg:flex-row gap-4 md:gap-5 animate-fade-in-up lg:flex-1 lg:min-h-0" style={{ animationDelay: '350ms' }}>
-          <div className="w-full lg:w-[35%] xl:w-[30%] bg-white rounded-xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 flex flex-col min-h-[420px] lg:min-h-0 lg:h-full overflow-hidden">
-            {/* Header */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5 animate-fade-in-up lg:flex-1 lg:min-h-0" style={{ animationDelay: '350ms' }}>
+          <FollowUpListCard
+            title="Today Follow Ups"
+            icon={<Clock size={22} strokeWidth={2.5} />}
+            subtitle={`${pendingTasks.length} today`}
+            emptyText="No Today Follow Ups"
+            items={pendingTasks}
+            isOverdueCard={false}
+            clients={clients}
+            onSelectFollowUp={onSelectFollowUp}
+            onViewAll={() => onNavigate("followups")}
+          />
+
+          <FollowUpListCard
+            title="Overdue Follow Ups"
+            icon={<AlertCircle size={22} strokeWidth={2.5} />}
+            subtitle={`${missedTasks.length} overdue`}
+            emptyText="No Overdue Follow Ups"
+            items={missedTasks}
+            isOverdueCard={true}
+            clients={clients}
+            onSelectFollowUp={onSelectFollowUp}
+            onViewAll={() => onNavigate("followups")}
+          />
+
+          <div className="w-full bg-white rounded-xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 flex flex-col h-[400px] lg:min-h-0 lg:h-full overflow-hidden">
             <div className="bg-white border-b border-slate-100 px-5 py-3.5">
               <div className="flex flex-row justify-between items-center">
                 <div className="flex gap-3 items-center">
-                  <div className="text-black">
-                    <CheckCircle2 size={24} strokeWidth={2.5} />
+                  <div className="text-[#56B82F]">
+                    <CheckSquare size={22} strokeWidth={2.5} />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-black tracking-tight">Follow Ups</h3>
-                    <p className="text-[12px] text-black font-medium">{displayTasks.length} {activeTaskTab.toLowerCase()}</p>
+                    <h3 className="text-base font-bold text-black tracking-tight">Tasks</h3>
+                    <p className="text-[12px] text-black font-medium">{dashboardTasks.length} {dashboardTasks.length === 1 ? "task" : "tasks"}</p>
                   </div>
                 </div>
-                <button
-                  onClick={() => {
-                    onNavigate("followups");
-                  }}
-                  className="text-[12px] font-bold text-black hover:text-black/70 flex items-center gap-1 transition-colors"
-                >
-                  View all <ChevronRight size={14} strokeWidth={3} />
-                </button>
               </div>
             </div>
 
-            {/* Tabs */}
-            <div className="flex items-center gap-3 px-5 py-3 border-b border-slate-100 bg-white">
-              <button
-                onClick={() => setActiveTaskTab("Pending")}
-                className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition-all flex items-center gap-1.5 border ${activeTaskTab === "Pending" ? "bg-[#FFF9ED] text-[#B45309] border-[#FDE68A] shadow-sm" : "bg-white text-black border-slate-200 hover:bg-slate-50 hover:text-black"}`}
-              >
-                <Clock size={12} />
-                Pending
-              </button>
-              <button
-                onClick={() => setActiveTaskTab("Overdue")}
-                className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition-all flex items-center gap-1.5 border ${activeTaskTab === "Overdue" ? "bg-red-50 text-red-600 border-red-200 shadow-sm" : "bg-white text-black border-slate-200 hover:bg-slate-50 hover:text-black"}`}
-              >
-                <AlertCircle size={12} />
-                Overdue
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto no-scrollbar animate-fade-in bg-slate-50/50" key={activeTaskTab}>
-              {displayTasks.length === 0 ? (
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar animate-fade-in bg-slate-50/50">
+              {dashboardTasks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center p-6">
-                  <CheckCircle2 size={32} className="text-slate-200 mb-3" />
+                  <CheckSquare size={32} className="text-slate-200 mb-3" />
                   <p className="text-[10px] font-bold text-black tracking-widest uppercase">
                     No Tasks Here
                   </p>
                 </div>
               ) : (
-                displayTasks.slice(0, 4).map((f) => {
-                  const client = clients.find(
-                    (c) =>
-                      (f.clientId && (c.id == f.clientId || c.client_id == f.clientId)) ||
-                      (f.leadId && (c.lead_id == f.leadId || c.id == f.leadId)),
-                  );
-                  const isOverdue = isMissed(f.dueDate) && f.status === "pending";
-                  return (
-                    <div
-                      key={`dash-task-${f.id}`}
-                      onClick={() => {
-                        if (!client) return;
-                        onSelectFollowUp(client);
-                      }}
-                      className={`px-5 py-4 flex items-center justify-between border-b border-slate-100 last:border-0 hover:bg-white transition-colors cursor-pointer bg-slate-50/30 group`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {/* Avatar */}
-                        <div className="w-[36px] h-[36px] rounded-full bg-slate-900 text-white flex items-center justify-center text-[14px] font-bold shrink-0 border-2 border-white shadow-sm">
-                          {client ? client.name.charAt(0).toUpperCase() : "T"}
-                        </div>
-                        
-                        <div className="flex flex-col min-w-0 pr-2">
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <h4 className="text-[12px] font-semibold text-[#18254D] truncate group-hover:text-primary transition-colors">
-                              {f.title}
-                            </h4>
-                            {isOverdue ? (
-                              <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-red-100 text-red-600 shrink-0 tracking-wider">OVERDUE</span>
-                            ) : (
-                              <span className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-[#18254D] text-white shrink-0 tracking-wider">NEW</span>
-                            )}
-                          </div>
-                          
-                          <div className="flex items-center gap-1.5 text-[11px] font-medium">
-                            {client && (
-                              <span className="text-black truncate max-w-[120px]">
-                                {client.name}
-                              </span>
-                            )}
-                            {client && <span className="text-slate-300 shrink-0">•</span>}
-                            <span className={`flex items-center gap-1 shrink-0 whitespace-nowrap ${isOverdue ? "text-red-500" : "text-[#15B49F]"}`}>
-                              <Calendar size={10} strokeWidth={2.5} />
-                              {parseLocalDate(f.dueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                            </span>
-                          </div>
-                        </div>
+                dashboardTasks.map((item) => (
+                  <div
+                    key={`dash-quick-task-${item.id}`}
+                    onClick={() => onNavigate("addons")}
+                    className="px-5 py-4 flex items-center justify-between border-b border-slate-100 last:border-0 hover:bg-white transition-colors cursor-pointer bg-slate-50/30 group"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-[36px] h-[36px] rounded-full bg-[#18254D] text-white flex items-center justify-center text-[14px] font-bold shrink-0 border-2 border-white shadow-sm">
+                        {(item.task || "T").charAt(0).toUpperCase()}
                       </div>
-
-                      {/* Right Icon */}
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isOverdue ? "bg-red-50 text-red-500" : "bg-[#E6F8F5] text-[#15B49F]"}`}>
-                         <CheckCircle2 size={18} strokeWidth={3} />
+                      <div className="flex flex-col min-w-0 pr-2">
+                        <h4 className="text-[12px] font-semibold text-[#18254D] truncate group-hover:text-primary transition-colors">
+                          {item.task}
+                        </h4>
+                        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                          <span className="truncate max-w-[120px]">{item.created_by_name || "Admin"}</span>
+                          {item.created_at && (
+                            <>
+                              <span className="text-slate-300 shrink-0">•</span>
+                              <span className="flex items-center gap-1 shrink-0 whitespace-nowrap text-[#56B82F]">
+                                <Calendar size={10} strokeWidth={2.5} />
+                                {new Date(item.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                              </span>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  );
-                })
+                    <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-emerald-50 text-[#56B82F]">
+                      <CheckSquare size={17} strokeWidth={2.5} />
+                    </div>
+                  </div>
+                ))
               )}
             </div>
-          </div>
-          <div className="w-full lg:w-[65%] xl:w-[70%] bg-[#FFFFFF] p-4 sm:p-6 rounded-xl shadow-[0_6px_28px_rgba(24,37,77,0.08)] border border-slate-200 flex flex-col h-[480px] lg:h-full overflow-hidden">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-              <div>
-                <h3 className="text-base font-bold text-primary tracking-tight">
-                  Conversion Rate
-                </h3>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex gap-2">
-                  {/* Custom Year Dropdown */}
-                  <div className="relative" ref={yearDropdownRef}>
-                    <button
-                      onClick={() => setIsYearDropdownOpen(!isYearDropdownOpen)}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 bg-white border border-slate-200/70 rounded-xl text-[12px] font-semibold text-[#18254D] hover:bg-slate-50 hover:border-slate-300 transition-all min-w-[90px] shadow-sm active:scale-[0.98] outline-none group"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Calendar size={14} className="text-black" />
-                        <span>{selectedYear}</span>
-                      </div>
-                      <ChevronDown
-                        size={14}
-                        strokeWidth={2.5}
-                        className={`transition-transform duration-300 text-black ${isYearDropdownOpen ? "rotate-180" : ""}`}
-                      />
-                    </button>
-
-                    {isYearDropdownOpen && (
-                      <div className="absolute top-full right-0 mt-2 bg-white border border-slate-100/85 rounded-2xl shadow-[0_12px_30px_-6px_rgba(24,37,77,0.12)] overflow-hidden z-[90] animate-pop origin-top w-28 no-scrollbar">
-                        {availableYears.map((y) => (
-                          <button
-                            key={`dash-year-${y}`}
-                            onClick={() => {
-                              setSelectedYear(y);
-                              setIsYearDropdownOpen(false);
-                            }}
-                            className={`w-full text-left px-4 py-2 text-[12px] font-medium transition-colors ${selectedYear === y
-                              ? "bg-[#18254D] text-white"
-                              : "text-[#18254D] hover:bg-slate-50"
-                              }`}
-                          >
-                            {y}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Custom Month Dropdown */}
-                  <div className="relative" ref={monthDropdownRef}>
-                    <button
-                      onClick={() =>
-                        setIsMonthDropdownOpen(!isMonthDropdownOpen)
-                      }
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 bg-white border border-slate-200/70 rounded-xl text-[12px] font-semibold text-[#18254D] hover:bg-slate-50 hover:border-slate-300 transition-all min-w-[105px] shadow-sm active:scale-[0.98] outline-none group"
-                    >
-                      <span>
-                        {selectedMonth === "All" ? "All Months" : selectedMonth}
-                      </span>
-                      <ChevronDown
-                        size={14}
-                        strokeWidth={2.5}
-                        className={`transition-transform duration-300 text-black ${isMonthDropdownOpen ? "rotate-180" : ""}`}
-                      />
-                    </button>
-
-                    {isMonthDropdownOpen && (
-                      <div className="absolute top-full right-0 mt-2 bg-white border border-slate-100/85 rounded-2xl shadow-[0_12px_30px_-6px_rgba(24,37,77,0.12)] overflow-hidden z-[90] animate-pop origin-top w-36 max-h-60 overflow-y-auto no-scrollbar">
-                        {[
-                          "All",
-                          "Jan",
-                          "Feb",
-                          "Mar",
-                          "Apr",
-                          "May",
-                          "Jun",
-                          "Jul",
-                          "Aug",
-                          "Sep",
-                          "Oct",
-                          "Nov",
-                          "Dec",
-                        ].map((m) => (
-                          <button
-                            key={`dash-month-${m}`}
-                            onClick={() => {
-                              setSelectedMonth(m);
-                              setIsMonthDropdownOpen(false);
-                            }}
-                            className={`w-full text-left px-4 py-2 text-[12px] font-medium transition-colors ${selectedMonth === m
-                              ? "bg-[#18254D] text-white"
-                              : "text-[#18254D] hover:bg-slate-50"
-                              }`}
-                          >
-                            {m === "All" ? "All Months" : m}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="flex-1 w-full mt-2 relative" style={{ minWidth: 0 }}>
-              <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
-                <ComposedChart data={chartData} margin={{ top: 10, right: 0, left: -10, bottom: 0 }}>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke="#F1F5F9"
-                  />
-                  <XAxis
-                    dataKey="name"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "#000000", fontSize: 10, fontWeight: 600 }}
-                  />
-                  <YAxis
-                    yAxisId="left"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "#000000", fontSize: 10, fontWeight: 600 }}
-                    width={45}
-                    allowDecimals={false}
-                  />
-                  <YAxis
-                    yAxisId="right"
-                    orientation="right"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "#F97316", fontSize: 10, fontWeight: 600 }}
-                    tickFormatter={(v) => `${v}%`}
-                    domain={[0, 100]}
-                    width={35}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: "12px",
-                      border: "1px solid #E2E8F0",
-                      fontSize: "10px",
-                    }}
-                    formatter={(value, name) => {
-                      if (name === "Conversion Rate %") return [`${value}%`, name];
-                      return [value, name];
-                    }}
-                  />
-                  <Area
-                    yAxisId="left"
-                    type="monotone"
-                    dataKey="enquiries"
-                    stroke="#3B82F6"
-                    fill="#3B82F6"
-                    fillOpacity={0.1}
-                    strokeWidth={2}
-                    name="Total Enquiries"
-                    dot={false}
-                    activeDot={{ r: 6, fill: "#3B82F6" }}
-                  />
-                  <Line
-                    yAxisId="left"
-                    type="monotone"
-                    dataKey="leads"
-                    stroke="#2DD4BF"
-                    strokeWidth={2}
-                    strokeDasharray="5 5"
-                    dot={false}
-                    name="Total Lead Converted"
-                  />
-                  <Line
-                    yAxisId="left"
-                    type="monotone"
-                    dataKey="clients"
-                    stroke="#A855F7"
-                    strokeWidth={2}
-                    dot={{ r: 3.5, stroke: "#A855F7", strokeWidth: 2, fill: "#FFF" }}
-                    activeDot={{ r: 5 }}
-                    name="Total Clients Converted"
-                  />
-                  <Line
-                    yAxisId="right"
-                    type="monotone"
-                    dataKey="conversion"
-                    stroke="#F97316"
-                    strokeWidth={2.5}
-                    dot={{ r: 3.5, stroke: "#F97316", strokeWidth: 2, fill: "#FFF" }}
-                    activeDot={{ r: 6, fill: "#F97316" }}
-                    name="Conversion Rate %"
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-
           </div>
         </div>
         {/* View All Follow-ups Selection Modal */}
         {
           showViewAllModal &&
           createPortal(
-            <div className="fixed inset-0 z-[999999] flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-[999999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
 
               {/* BACKDROP */}
               <div
@@ -1523,10 +1405,10 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
               />
 
               {/* MODAL */}
-              <div className="relative z-10 bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-sm overflow-hidden animate-pop">
+              <div className="relative z-10 bg-white rounded-3xl shadow-2xl border border-slate-100 w-full max-w-sm max-h-[92dvh] flex flex-col overflow-hidden animate-pop">
 
                 {/* HEADER */}
-                <div className="p-6 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+                <div className="p-4 sm:p-6 border-b border-slate-50 flex justify-between items-center bg-slate-50/50 shrink-0">
                   <h3 className="text-sm font-bold text-[#18254D] tracking-tight">
                     View Follow-ups
                   </h3>
@@ -1608,11 +1490,11 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
         }
         {showAddEnquiryModal &&
           createPortal(
-            <div className="fixed inset-0 bg-[#18254D]/40 backdrop-blur-[2px] flex items-center justify-center z-[9999] p-4 animate-fade-in">
-              <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200">
-                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
+            <div className="fixed inset-0 bg-[#18254D]/40 backdrop-blur-[2px] flex items-center justify-center z-[9999] p-3 sm:p-4 overflow-y-auto animate-fade-in">
+              <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden">
+                <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
                   <div>
-                    <h3 className="text-lg font-bold text-[#18254D]">Add New Enquiry</h3>
+                    <h3 className="text-base sm:text-lg font-bold text-[#18254D]">Add New Enquiry</h3>
                     <p className="text-xs text-slate-500">Create a new enquiry directly from the dashboard</p>
                   </div>
                   <button
@@ -1623,7 +1505,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
                     <X size={18} />
                   </button>
                 </div>
-                <form onSubmit={handleQuickAddEnquirySubmit} className="p-6 space-y-4">
+                <form onSubmit={handleQuickAddEnquirySubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
@@ -1738,11 +1620,11 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
 
         {showAddLeadModal &&
           createPortal(
-            <div className="fixed inset-0 bg-[#18254D]/40 backdrop-blur-[2px] flex items-center justify-center z-[9999] p-4 animate-fade-in">
-              <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200">
-                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
+            <div className="fixed inset-0 bg-[#18254D]/40 backdrop-blur-[2px] flex items-center justify-center z-[9999] p-3 sm:p-4 overflow-y-auto animate-fade-in">
+              <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 max-h-[92dvh] flex flex-col overflow-hidden">
+                <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 bg-slate-50/70 rounded-t-2xl">
                   <div>
-                    <h3 className="text-lg font-bold text-[#18254D]">Add New Lead</h3>
+                    <h3 className="text-base sm:text-lg font-bold text-[#18254D]">Add New Lead</h3>
                     <p className="text-xs text-slate-500">Create a new lead directly from the dashboard</p>
                   </div>
                   <button
@@ -1753,7 +1635,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
                     <X size={18} />
                   </button>
                 </div>
-                <form onSubmit={handleQuickAddLeadSubmit} className="p-6 space-y-4">
+                <form onSubmit={handleQuickAddLeadSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">Lead Name *</label>

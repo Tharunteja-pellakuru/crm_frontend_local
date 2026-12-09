@@ -1043,7 +1043,7 @@ function AppRoutes() {
   }
 
   async function handleAddClient(data) {
-    if (data.status === "Lead") {
+    if (data.status === "Lead" || data.isLead) {
       try {
         const payload = {
           full_name: data.name,
