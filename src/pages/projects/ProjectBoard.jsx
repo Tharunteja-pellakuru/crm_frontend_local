@@ -1501,7 +1501,7 @@ const ProjectBoard = ({
                               Select Category
                             </p>
                           </div>
-                          {[1, 2].map((catId) => (
+                          {[2, 1].map((catId) => (
                             <button
                               key={`proj-new-cat-${catId}`}
                               type="button"

@@ -50,7 +50,7 @@ import {
   ArrowUpDown,
   Layers,
 } from "lucide-react";
-import { SERVICE_TYPES } from "../enquiries/EnquiryList";
+import { useServiceTypes } from "../../hooks/useServiceTypes";
 import DatePicker from "../../components/ui/DatePicker";
 import ConvertToClientModal from "../../components/clients/ConvertToClientModal";
 import { countries } from "../../utils/countries";
@@ -231,6 +231,7 @@ const LeadList = ({
   allLeads = [],
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
+  const { serviceTypes } = useServiceTypes();
   const RECORDS_PER_PAGE = 10;
   const { searchTerm, setSearchTerm } = useSearch(setCurrentPage);
   const [filterStatus, setFilterStatus] = useState("All");
@@ -1393,7 +1394,7 @@ const LeadList = ({
                           disabled={!onEditLead || lead.status === "Dismissed"}
                           headerTitle="Select Service Type"
                           minMenuWidth={220}
-                          options={SERVICE_TYPES.map((st) => ({
+                          options={serviceTypes.map((st) => ({
                             value: st,
                             label: st,
                             icon: <Layers size={12} className="text-indigo-500 shrink-0" />,
@@ -1448,7 +1449,7 @@ const LeadList = ({
                           disabled={!onEditLead || lead.status === "Dismissed"}
                           headerTitle="Select Category"
                           minMenuWidth={180}
-                          options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({
+                          options={["AMC", "Renewals", "Social Media", "Tech"].map((cat) => ({
                             value: cat,
                             label: cat,
                             icon: <Tag size={12} className="text-emerald-600 shrink-0" />,
@@ -1636,7 +1637,7 @@ const LeadList = ({
                       disabled={!onEditLead || lead.status === "Dismissed"}
                       headerTitle="Select Category"
                       minMenuWidth={180}
-                      options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({
+                      options={["AMC", "Renewals", "Social Media", "Tech"].map((cat) => ({
                         value: cat,
                         label: cat,
                         icon: <Tag size={12} className="text-emerald-600 shrink-0" />,
@@ -1669,7 +1670,7 @@ const LeadList = ({
                       disabled={!onEditLead || lead.status === "Dismissed"}
                       headerTitle="Select Service Type"
                       minMenuWidth={220}
-                      options={SERVICE_TYPES.map((st) => ({
+                      options={serviceTypes.map((st) => ({
                         value: st,
                         label: st,
                         icon: <Layers size={12} className="text-indigo-500 shrink-0" />,
@@ -1965,7 +1966,7 @@ const LeadList = ({
                 <div className="space-y-1.5">
                   <SearchableDropdown
                     label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Service Type (Optional)</span>}
-                    options={SERVICE_TYPES.map((st) => ({ name: st, label: st, value: st }))}
+                    options={serviceTypes.map((st) => ({ name: st, label: st, value: st }))}
                     value={formData.service_type}
                     onChange={(val) => setFormData({ ...formData, service_type: val || "" })}
                     placeholder="Select Service Type..."
@@ -1974,7 +1975,7 @@ const LeadList = ({
                 <div className="space-y-1.5">
                   <SearchableDropdown
                     label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Category (Optional)</span>}
-                    options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({ name: cat, label: cat, value: cat }))}
+                    options={["AMC", "Renewals", "Social Media", "Tech"].map((cat) => ({ name: cat, label: cat, value: cat }))}
                     value={formData.lead_category}
                     onChange={(val) => setFormData({ ...formData, lead_category: val || "" })}
                     placeholder="Select Category..."
@@ -2175,7 +2176,7 @@ const LeadList = ({
                 <div className="space-y-1.5">
                   <SearchableDropdown
                     label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Service Type (Optional)</span>}
-                    options={SERVICE_TYPES.map((st) => ({ name: st, label: st, value: st }))}
+                    options={serviceTypes.map((st) => ({ name: st, label: st, value: st }))}
                     value={editFormData.service_type || ""}
                     onChange={(val) => setEditFormData({ ...editFormData, service_type: val || "" })}
                     placeholder="Select Service Type..."
@@ -2184,7 +2185,7 @@ const LeadList = ({
                 <div className="space-y-1.5">
                   <SearchableDropdown
                     label={<span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase ml-1">Category (Optional)</span>}
-                    options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({ name: cat, label: cat, value: cat }))}
+                    options={["AMC", "Renewals", "Social Media", "Tech"].map((cat) => ({ name: cat, label: cat, value: cat }))}
                     value={editFormData.lead_category || ""}
                     onChange={(val) => setEditFormData({ ...editFormData, lead_category: val || "" })}
                     placeholder="Select Category..."

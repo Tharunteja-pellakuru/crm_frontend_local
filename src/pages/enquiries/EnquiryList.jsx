@@ -55,19 +55,11 @@ import {
   analyzeEnquiryRelevance,
   batchAnalyzeEnquiries,
 } from "../../services/aiService";
-import { BASE_URL, ACQUISITIONS_API, DEFAULT_ACQUISITION_SOURCES } from "../../constants/config";
+import { BASE_URL, ACQUISITIONS_API, DEFAULT_ACQUISITION_SOURCES, DEFAULT_SERVICE_TYPES } from "../../constants/config";
+import { useServiceTypes } from "../../hooks/useServiceTypes";
 import { getAuthHeaders } from "../../utils/auth";
 
-export const SERVICE_TYPES = [
-  "UI/UX Design",
-  "Website Development",
-  "Custom Web Application",
-  "Mobile App Development",
-  "E-commerce Development",
-  "SEO / AEO / GEO",
-  "AMC / Technology Support",
-  "Other Technology Requirement",
-];
+export const SERVICE_TYPES = DEFAULT_SERVICE_TYPES;
 
 const getSourceIcon = (source) => {
   if (!source) return <Share2 size={12} className="shrink-0" />;
@@ -99,6 +91,7 @@ const EnquiryList = ({
   aiModels = [],
 }) => {
   const [activeTab, setActiveTab] = useState("new");
+  const { serviceTypes } = useServiceTypes();
   const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
   const aiModelRef = useRef(null);
   const [modelDropdownStyle, setModelDropdownStyle] = useState({});
@@ -1338,7 +1331,7 @@ const EnquiryList = ({
                                       <p className="text-[10px] font-bold text-white/50 tracking-wider uppercase">Select Service Type</p>
                                     </div>
                                     <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain p-1.5">
-                                      {["All", ...SERVICE_TYPES].map((st) => (
+                                      {["All", ...serviceTypes].map((st) => (
                                         <button
                                           key={st}
                                           type="button"
@@ -2077,7 +2070,7 @@ const EnquiryList = ({
                                   Select Service Type
                                 </p>
                               </div>
-                              {SERVICE_TYPES.map((st) => (
+                              {serviceTypes.map((st) => (
                                 <button
                                   key={st}
                                   type="button"
@@ -2336,7 +2329,7 @@ const EnquiryList = ({
                                   Select Service Type
                                 </p>
                               </div>
-                              {SERVICE_TYPES.map((st) => (
+                              {serviceTypes.map((st) => (
                                 <button
                                   key={st}
                                   type="button"
@@ -2957,7 +2950,7 @@ const EnquiryList = ({
                           Service Type
                         </span>
                       }
-                      options={SERVICE_TYPES.map((st) => ({
+                      options={serviceTypes.map((st) => ({
                         name: st,
                         label: st,
                         value: st,
@@ -2980,7 +2973,7 @@ const EnquiryList = ({
                           Category
                         </span>
                       }
-                      options={["Tech", "Social Media", "Renewals", "AMC"].map((cat) => ({
+                      options={["AMC", "Renewals", "Social Media", "Tech"].map((cat) => ({
                         name: cat,
                         label: cat,
                         value: cat,

@@ -9,6 +9,8 @@ const __dirname = path.dirname(__filename);
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
   return {
+    // Relative asset paths so the build works from any folder (app uses HashRouter)
+    base: "./",
     server: {
       port: 5173,
       host: true,

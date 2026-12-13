@@ -6,7 +6,23 @@ export const BASE_URL = "https://crmadmin.whysocial.in";
 export const API_ENDPOINTS = {
   ADMIN_USERS: `${BASE_URL}/api/admin-users`,
   UPDATE_ADMIN: (id) => `${BASE_URL}/api/admin-users/update/${id}`,
+  SERVICE_TYPES: `${BASE_URL}/api/get-service-types`,
+  SERVICE_TYPE_BY_ID: (id) => `${BASE_URL}/api/get-service-type/${id}`,
+  ADD_SERVICE_TYPE: `${BASE_URL}/api/add-service-type`,
+  UPDATE_SERVICE_TYPE: (id) => `${BASE_URL}/api/update-service-type/${id}`,
+  DELETE_SERVICE_TYPE: (id) => `${BASE_URL}/api/delete-service-type/${id}`,
 };
+
+export const DEFAULT_SERVICE_TYPES = [
+  "AMC / Technology Support",
+  "Custom Web Application",
+  "E-commerce Development",
+  "Mobile App Development",
+  "Other Technology Requirement",
+  "SEO / AEO / GEO",
+  "UI/UX Design",
+  "Website Development",
+];
 
 export const GOOGLE_CLIENT_ID = "774870383912-a71ldaj2fqmposgjcp66fqvebp3ae57f.apps.googleusercontent.com"; // Replace with actual Client ID
 

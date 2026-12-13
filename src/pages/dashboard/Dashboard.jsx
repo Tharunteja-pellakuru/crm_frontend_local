@@ -4,7 +4,7 @@ import { useScrollLock } from "../../hooks/useScrollLock";
 import { Area, Line, ComposedChart, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart } from "recharts";
 import { Users, UserPlus, Clock, CheckCircle2, ChevronRight, ChevronDown, AlertCircle, Filter, Calendar, TrendingUp, X, Bell, Info, Inbox, Activity, Mail, ArrowUpRight, ArrowRight, Lightbulb, BarChart2, LayoutGrid, FileText, BarChart3, Grip, Globe, Briefcase, Plus, Loader2, Flame, Sun, Snowflake, CheckSquare } from "lucide-react";
 import { BASE_URL, ACQUISITIONS_API, DEFAULT_ACQUISITION_SOURCES } from "../../constants/config";
-import { SERVICE_TYPES } from "../enquiries/EnquiryList";
+import { useServiceTypes } from "../../hooks/useServiceTypes";
 import { countries } from "../../utils/countries";
 import SearchableDropdown from "../../components/common/SearchableDropdown";
 import { addToGoogleCalendar } from "../../utils/calendar";
@@ -392,6 +392,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
   const [isSavingQuickAdd, setIsSavingQuickAdd] = useState(false);
   const [dashboardTasks, setDashboardTasks] = useState([]);
   const [sourceOptions, setSourceOptions] = useState(DEFAULT_ACQUISITION_SOURCES);
+  const { serviceTypes } = useServiceTypes();
   const [quickEnquiryForm, setQuickEnquiryForm] = useState({
     name: "",
     countryCode: "+91",
@@ -1558,7 +1559,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
                       <label className="block text-xs font-semibold text-slate-700 mb-1">Service Type</label>
                       <QuickSelectDropdown
                         value={quickEnquiryForm.service_type}
-                        options={SERVICE_TYPES}
+                        options={serviceTypes}
                         onChange={(val) => setQuickEnquiryForm((prev) => ({ ...prev, service_type: val }))}
                         headerTitle="Select Service Type"
                         placeholder="Select a service type..."
@@ -1714,7 +1715,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
                       <label className="block text-xs font-semibold text-slate-700 mb-1">Service Type</label>
                       <QuickSelectDropdown
                         value={quickLeadForm.service_type}
-                        options={SERVICE_TYPES}
+                        options={serviceTypes}
                         onChange={(val) => setQuickLeadForm((prev) => ({ ...prev, service_type: val }))}
                         headerTitle="Select Service Type"
                         placeholder="Select a service type..."
@@ -1724,7 +1725,7 @@ function Dashboard({ followUps, clients, leads = [], projects = [], enquiries, a
                       <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
                       <QuickSelectDropdown
                         value={quickLeadForm.lead_category}
-                        options={["Tech", "Social Media", "Renewals", "AMC"]}
+                        options={["AMC", "Renewals", "Social Media", "Tech"]}
                         onChange={(val) => setQuickLeadForm((prev) => ({ ...prev, lead_category: val }))}
                         headerTitle="Select Category"
                         placeholder="Select a category..."

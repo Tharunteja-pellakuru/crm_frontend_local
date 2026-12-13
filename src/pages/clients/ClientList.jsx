@@ -1513,7 +1513,7 @@ const ClientList = ({
                       LEAD CATEGORY
                     </label>
                     <div className="flex gap-2">
-                      {[1, 2, 3].map((catId) => (
+                      {[2, 1, 3].map((catId) => (
                         <button
                           key={`cat-${catId}`}
                           type="button"
@@ -1855,7 +1855,7 @@ const ClientList = ({
                         PROJECT CATEGORY
                       </label>
                       <div className="flex gap-2">
-                        {[1, 2, 3].map((catId) => (
+                        {[2, 1, 3].map((catId) => (
                           <button
                             key={`cat-${catId}`}
                             type="button"

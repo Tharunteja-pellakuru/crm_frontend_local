@@ -460,7 +460,7 @@ const ProjectOverview = ({
                     label="Category"
                     value={formData.category}
                     field="category"
-                    options={[1, 2]}
+                    options={[2, 1]}
                   />
                 </div>
               ) : (
